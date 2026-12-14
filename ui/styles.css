@@ -239,7 +239,7 @@ button { font: inherit; color: inherit; }
 .modal p { color: var(--muted); line-height: 1.6; margin: 0 0 12px; }
 .field { margin-bottom: 14px; }
 .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-.field input[type=text], .field textarea, .field input[type=number], .field select {
+.field input[type=text], .field input[type=password], .field textarea, .field input[type=number], .field select {
   width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
   padding: 9px 10px; color: var(--text); font: inherit; outline: none; resize: vertical;
 }
@@ -267,3 +267,68 @@ button { font: inherit; color: inherit; }
   padding: 10px 16px; z-index: 60; box-shadow: 0 10px 30px rgba(0,0,0,.4);
 }
 .toast.error { border-color: var(--danger); }
+
+/* ------------------------------------------------------ v0.3 additions */
+.group-bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 8px; }
+.chip { border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.chip:hover { color: var(--text); }
+.chip.on { background: var(--accent); border-color: transparent; color: #fff; }
+.chip.ghost { background: transparent; }
+.app.collapsed .group-bar { display: none; }
+.badges { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+.site-badge, .group-badge, .split-badge { font-size: 10.5px; padding: 0 6px; border-radius: 6px; line-height: 17px; background: #23283c; color: var(--muted); white-space: nowrap; }
+.site-badge { background: rgba(0,194,168,.15); color: #4fe0cb; }
+.split-badge { background: rgba(124,92,255,.2); color: #b5a3ff; }
+.site-msg { margin-top: 4px; }
+.nav { align-items: center; }
+.nav-sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+.icon-btn.on { background: var(--panel-2); color: var(--accent-2); border-color: var(--line); }
+.splitter { position: absolute; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 5; background: var(--line); }
+.splitter::after { content: ""; position: absolute; left: 3px; top: 50%; height: 40px; margin-top: -20px; width: 2px; border-radius: 2px; background: var(--muted); }
+.splitter:hover, .splitter.drag { background: var(--accent); }
+.lock { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: radial-gradient(900px 500px at 50% 0%, #1b1740 0%, var(--bg) 70%); }
+.lock-box { width: 320px; text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 26px 24px; }
+.lock-box h2 { margin: 12px 0 4px; font-size: 18px; }
+.lock-box p { color: var(--muted); margin: 0 0 14px; }
+.lock-box input { width: 100%; text-align: center; font-size: 22px; letter-spacing: .4em; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: #0b0d14; color: var(--text); outline: none; margin-bottom: 8px; }
+.lock-box input:focus { border-color: var(--accent); }
+.lock-box .btn { width: 100%; }
+.lock-error { color: var(--danger); min-height: 18px; font-size: 12.5px; margin-bottom: 6px; }
+.lock-credit { margin-top: 14px; }
+.row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-sm { padding: 4px 9px; font-size: 12px; }
+.btn:disabled { opacity: .4; cursor: default; }
+.pick-list { display: grid; gap: 4px; max-height: 260px; overflow-y: auto; }
+.pick { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; }
+.pick:hover { border-color: var(--accent); }
+.pick .small, .check .small { margin-left: auto; }
+.checks .check { padding: 6px 8px; border-radius: 8px; background: var(--panel-2); }
+.cards { display: grid; gap: 8px; max-height: 360px; overflow-y: auto; margin-bottom: 4px; }
+.cards .empty { color: var(--muted); padding: 10px 0; }
+.card-row { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--panel-2); display: grid; gap: 8px; }
+.card-title { font-weight: 600; }
+.card-text { color: var(--muted); font-size: 12px; white-space: pre-wrap; overflow: hidden; max-height: 3.2em; }
+.card-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.pal-input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #0b0d14; color: var(--text); font-size: 15px; outline: none; margin-bottom: 8px; }
+.pal-input:focus { border-color: var(--accent); }
+.pal-list { display: grid; gap: 2px; max-height: 360px; overflow-y: auto; }
+.pal-list .empty { color: var(--muted); padding: 8px; }
+.pal-item { display: flex; justify-content: space-between; gap: 10px; text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.pal-item.on, .pal-item:hover { background: var(--panel-2); }
+.app.mini .nav [data-nav="forward"], .app.mini #btn-copy, .app.mini #btn-external, .app.mini .current-quota .cq-text { display: none; }
+
+/* tema terang */
+body.light {
+  --bg: #f4f5fb; --panel: #ffffff; --panel-2: #eef0f7; --line: #d9dcea;
+  --text: #1b1e2b; --muted: #5f6680; color-scheme: light;
+}
+body.light .stage { background: radial-gradient(1200px 600px at 70% 0%, #e7e2ff 0%, var(--bg) 60%); }
+body.light .acc.active { background: #e6e3ff; border-color: #c9c0ff; }
+body.light .acc-more:hover, body.light .q-refresh:hover, body.light .menu button:hover { background: #e3e6f2; }
+body.light .q-bar, body.light .mini-q, body.light .lock-box input, body.light .pal-input { background: #e9ebf3; border-color: #d0d4e4; }
+body.light .site-badge, body.light .group-badge { background: #e6e9f3; }
+body.light .site-badge { color: #00806f; }
+body.light .split-badge { color: #5a3df0; }
+body.light .lock { background: radial-gradient(900px 500px at 50% 0%, #e7e2ff 0%, var(--bg) 70%); }
+body.light .modal-backdrop { background: rgba(30,32,50,.35); }
+body.light .field input[type=text], body.light .field textarea, body.light .field input[type=number], body.light .field select, body.light .field input[type=password], body.light .search { background: #ffffff; color: var(--text); }

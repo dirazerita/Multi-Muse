@@ -13,7 +13,7 @@
         <img src="logo.png" alt="" class="brand-logo" />
         <div class="brand-text">
           <div class="brand-name">Multi-Muse</div>
-          <div class="brand-sub">Kelola banyak akun Muse</div>
+          <div class="brand-sub">Banyak akun Muse &amp; AI lain</div>
         </div>
       </div>
 
@@ -25,6 +25,8 @@
         <input id="search" class="search" type="search" placeholder="Cari akun…" autocomplete="off" />
       </div>
 
+      <div class="group-bar hidden" id="group-bar"></div>
+
       <div class="list-head">
         <span class="list-title">Akun &amp; kuota</span>
         <button class="link-btn" id="btn-refresh-all" title="Baca ulang kuota semua akun yang sedang terbuka">⟳ Segarkan kuota</button>
@@ -35,6 +37,9 @@
       <div class="sidebar-footer">
         <div class="footer-actions">
           <button class="icon-btn" id="btn-settings" title="Pengaturan">⚙</button>
+          <button class="icon-btn" id="btn-cards" title="Kartu teks">🗂</button>
+          <button class="icon-btn" id="btn-broadcast" title="Kirim teks ke beberapa akun (Ctrl+Shift+B)">📣</button>
+          <button class="icon-btn" id="btn-lock" title="Kunci dengan PIN (Ctrl+L)">🔒</button>
           <button class="icon-btn" id="btn-about" title="Tentang Multi-Muse">ⓘ</button>
         </div>
         <div class="credit">
@@ -58,9 +63,13 @@
         <button class="icon-btn" data-nav="back" title="Kembali">←</button>
         <button class="icon-btn" data-nav="forward" title="Maju">→</button>
         <button class="icon-btn" data-nav="reload" title="Muat ulang">⟳</button>
-        <button class="icon-btn" data-nav="home" title="Beranda Muse">⌂</button>
+        <button class="icon-btn" data-nav="home" title="Halaman awal akun">⌂</button>
         <button class="icon-btn" id="btn-copy" title="Salin tautan halaman">⧉</button>
         <button class="icon-btn" id="btn-external" title="Buka halaman ini di browser">↗</button>
+        <span class="nav-sep"></span>
+        <button class="icon-btn" id="btn-split" title="Bagi layar (Ctrl+\)">◫</button>
+        <button class="icon-btn hidden" id="btn-swap" title="Tukar kiri dan kanan">⇄</button>
+        <button class="icon-btn" id="btn-mini" title="Mode mini, selalu di atas (Ctrl+M)">▣</button>
       </div>
     </header>
 
@@ -68,22 +77,34 @@
       <section class="welcome" id="welcome">
         <img src="logo.png" alt="" class="welcome-logo" />
         <h1>Selamat datang di Multi-Muse</h1>
-        <p class="lead">Satu aplikasi untuk banyak akun Meta Muse. Setiap akun punya sesi login sendiri yang terpisah.</p>
+        <p class="lead">Satu aplikasi untuk banyak akun Meta Muse, juga ChatGPT, Gemini, Claude dan AI lain. Setiap akun punya sesi login sendiri yang terpisah.</p>
         <ol class="steps">
           <li><strong>Tambah akun</strong> dan beri nama, misalnya “Kerja” atau “Pribadi”.</li>
-          <li><strong>Login</strong> langsung lewat halaman resmi muse.ai yang terbuka di kanan.</li>
-          <li><strong>Ganti akun</strong> dengan satu klik, atau Ctrl+1 sampai Ctrl+9.</li>
+          <li><strong>Login</strong> langsung lewat halaman resmi situsnya yang terbuka di kanan.</li>
+          <li><strong>Ganti akun</strong> dengan satu klik, Ctrl+1 sampai Ctrl+9, atau Ctrl+K untuk mencari.</li>
         </ol>
         <button class="btn btn-primary" id="btn-add-2">+ Tambah Akun Pertama</button>
         <p class="privacy">Semua data tersimpan di komputer ini saja. Multi-Muse tidak mengirim data ke server mana pun.</p>
       </section>
       <section class="loading hidden" id="loading">
         <div class="spinner"></div>
-        <div>Membuka muse.ai…</div>
+        <div>Membuka halaman…</div>
       </section>
+      <div class="splitter hidden" id="splitter"></div>
     </main>
   </div>
 
+  <div class="lock hidden" id="lock">
+    <div class="lock-box">
+      <img src="logo.png" alt="" class="welcome-logo" />
+      <h2>Multi-Muse terkunci</h2>
+      <p>Masukkan PIN untuk membuka.</p>
+      <input type="password" inputmode="numeric" id="lock-pin" maxlength="12" autocomplete="off" />
+      <div class="lock-error" id="lock-error"></div>
+      <button class="btn btn-primary" id="lock-go">Buka</button>
+      <div class="credit lock-credit">Dibuat Oleh <strong>Harindra Darmawan</strong> · By <strong>Vibetool.Id</strong></div>
+    </div>
+  </div>
   <div class="menu hidden" id="menu"></div>
   <div class="modal-backdrop hidden" id="modal-backdrop">
     <div class="modal" id="modal" role="dialog" aria-modal="true"></div>

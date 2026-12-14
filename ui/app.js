@@ -9,8 +9,40 @@ const COLORS = [
   "#e056fd", "#2ecc71", "#ff7f50", "#a0a7c4", "#1abc9c",
 ];
 
+// Situs bawaan. Hanya Muse yang punya tampilan kuota.
+const SITES = [
+  ["Muse", "https://muse.ai/"],
+  ["ChatGPT", "https://chatgpt.com/"],
+  ["Gemini", "https://gemini.google.com/"],
+  ["Claude", "https://claude.ai/"],
+  ["Grok", "https://grok.com/"],
+  ["Perplexity", "https://www.perplexity.ai/"],
+  ["Copilot", "https://copilot.microsoft.com/"],
+  ["DeepSeek", "https://chat.deepseek.com/"],
+  ["Qwen", "https://chat.qwen.ai/"],
+  ["Kimi", "https://www.kimi.com/"],
+  ["Manus", "https://manus.im/"],
+  ["Genspark", "https://www.genspark.ai/"],
+  ["Poe", "https://poe.com/"],
+  ["Meta AI", "https://www.meta.ai/"],
+];
+
+function hostOf(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch (_) { return ""; }
+}
+function isMuse(url) {
+  const h = hostOf(url);
+  return h === "muse.ai" || h.endsWith(".muse.ai");
+}
+function siteName(url) {
+  const h = hostOf(url);
+  const hit = SITES.find(([, u]) => hostOf(u) === h);
+  return hit ? hit[0] : h;
+}
+
 let state = null;
 let filter = "";
+let groupFilter = "";
 let overlayOn = false;
 let menuForId = null;
 
@@ -187,15 +219,38 @@ async function setOverlay(on) {
 function visibleAccounts() {
   if (!state) return [];
   const q = filter.trim().toLowerCase();
-  if (!q) return state.accounts;
-  return state.accounts.filter(
-    (a) => a.label.toLowerCase().includes(q) || (a.note || "").toLowerCase().includes(q)
-  );
+  return state.accounts.filter((a) => {
+    if (groupFilter && (a.group || "") !== groupFilter) return false;
+    if (!q) return true;
+    return a.label.toLowerCase().includes(q) || (a.note || "").toLowerCase().includes(q) ||
+      (a.group || "").toLowerCase().includes(q) || siteName(a.url).toLowerCase().includes(q);
+  });
+}
+
+function groupNames() {
+  if (!state) return [];
+  return [...new Set(state.accounts.map((a) => a.group || "").filter(Boolean))].sort((a, b) => a.localeCompare(b));
+}
+
+function renderGroups() {
+  const el = $("group-bar");
+  const groups = groupNames();
+  if (groupFilter && !groups.includes(groupFilter)) groupFilter = "";
+  if (!groups.length) { el.classList.add("hidden"); el.innerHTML = ""; return; }
+  el.classList.remove("hidden");
+  el.innerHTML = [`<button class="chip ${groupFilter ? "" : "on"}" data-group="">Semua</button>`]
+    .concat(groups.map((g) => `<button class="chip ${g === groupFilter ? "on" : ""}" data-group="${esc(g)}">${esc(g)}</button>`))
+    .join("") + (groupFilter ? `<button class="chip ghost" data-sleep-group="${esc(groupFilter)}" title="Tutup semua akun di grup ini untuk menghemat memori">💤 Tidurkan grup</button>` : "");
 }
 
 function render() {
   if (!state) return;
   $("app").classList.toggle("collapsed", !!state.settings.sidebarCollapsed);
+  document.body.classList.toggle("light", state.settings.theme === "light");
+  $("app").classList.toggle("mini", !!state.mini);
+  renderLock();
+  if (state.locked) return;
+  renderGroups();
 
   const list = $("account-list");
   const accounts = visibleAccounts();
@@ -208,15 +263,21 @@ function render() {
       .map((a, i) => {
         const active = a.id === state.activeId;
         const live = state.openIds.includes(a.id);
-        const num = filter ? "" : i < 9 ? `<span class="num">${i + 1}</span>` : "";
+        const num = filter || groupFilter ? "" : i < 9 ? `<span class="num">${i + 1}</span>` : "";
+        const muse = isMuse(a.url);
+        const split = a.id === state.splitId;
+        const badges = (muse ? "" : `<span class="site-badge">${esc(siteName(a.url))}</span>`) +
+          (a.group ? `<span class="group-badge">${esc(a.group)}</span>` : "") +
+          (split ? '<span class="split-badge" title="Tampil di sisi kanan">kanan</span>' : "");
         return `
         <div class="acc ${active ? "active" : ""}" data-id="${esc(a.id)}" title="${esc(a.label)}${a.note ? " — " + esc(a.note) : ""}">
           <div class="avatar" style="background:${esc(a.color)}">${esc(initials(a.label))}${num}${live ? '<span class="live" title="Sedang terbuka"></span>' : ""}</div>
-          ${miniBar(a)}
+          ${muse ? miniBar(a) : ""}
           <div class="acc-text">
             <div class="acc-label">${esc(a.label)}${a.pinned ? '<span class="acc-pin" title="Disematkan">★</span>' : ""}</div>
+            ${badges ? `<div class="badges">${badges}</div>` : ""}
             ${a.note ? `<div class="acc-note">${esc(a.note)}</div>` : ""}
-            ${quotaHtml(a)}
+            ${muse ? quotaHtml(a) : `<div class="q-msg site-msg">${live ? "Terbuka" : "Klik untuk membuka"} · ${esc(hostOf(a.url))}</div>`}
           </div>
           <button class="acc-more" data-more="${esc(a.id)}" title="Pilihan">⋯</button>
         </div>`;
@@ -226,9 +287,10 @@ function render() {
 
   const active = state.accounts.find((a) => a.id === state.activeId);
   $("current-name").textContent = active ? active.label : "Belum ada akun dibuka";
-  $("current-note").textContent = active ? active.note || "muse.ai" : "Pilih akun di panel kiri";
+  $("current-note").textContent = active ? active.note || hostOf(active.url) : "Pilih akun di panel kiri";
   $("current-dot").style.background = active ? active.color : "";
-  renderCurrentQuota(active);
+  renderCurrentQuota(active && isMuse(active.url) ? active : null);
+  renderSplit();
   $("btn-refresh-all").classList.toggle("busy", (state.refreshingIds || []).length > 0);
   document.querySelectorAll("#nav button").forEach((b) => (b.disabled = !active));
 
@@ -251,7 +313,9 @@ function openMenu(id, anchor) {
   const m = $("menu");
   m.innerHTML = `
     <button data-act="open">Buka</button>
-    <button data-act="quota">Segarkan kuota</button>
+    ${state.activeId && state.activeId !== id ? `<button data-act="split">${state.splitId === id ? "Tutup dari sisi kanan" : "Tampilkan di sisi kanan"}</button>` : ""}
+    ${isMuse(acc.url) ? '<button data-act="quota">Segarkan kuota</button>' : ""}
+    <button data-act="broadcast">Kirim teks ke akun ini…</button>
     <button data-act="edit">Ubah nama &amp; catatan</button>
     <button data-act="pin">${acc.pinned ? "Lepas sematan" : "Sematkan di atas"}</button>
     <button data-act="up">Pindah ke atas</button>
@@ -280,6 +344,8 @@ async function menuAction(act, id) {
   switch (act) {
     case "open": return call("switch_account", { id });
     case "quota": return refreshQuota(id);
+    case "split": return call("set_split", { id: state.splitId === id ? null : id });
+    case "broadcast": return showBroadcast([id]);
     case "edit": return showAccountDialog(acc);
     case "pin":
       return call("update_account", { id, label: acc.label, note: acc.note, color: acc.color, pinned: !acc.pinned });
@@ -322,12 +388,19 @@ function showAccountDialog(acc) {
   const editing = !!acc;
   let color = acc ? acc.color : COLORS[(state.accounts.length) % COLORS.length];
   openModal(
-    `<h2>${editing ? "Ubah akun" : "Tambah akun Muse"}</h2>
-     ${editing ? "" : "<p>Setelah disimpan, halaman resmi muse.ai akan terbuka. Login di sana seperti biasa. Sesi akun ini disimpan terpisah dari akun lain.</p>"}
+    `<h2>${editing ? "Ubah akun" : "Tambah akun"}</h2>
+     ${editing ? "" : "<p>Setelah disimpan, halaman resmi situs itu akan terbuka. Login di sana seperti biasa. Sesi akun ini disimpan terpisah dari akun lain.</p>"}
+     <div class="field"><label for="f-site">Situs</label>
+       <select id="f-site">${SITES.map(([n, u]) => `<option value="${esc(u)}">${esc(n)}</option>`).join("")}<option value="custom">Alamat lain…</option></select>
+       <input type="text" id="f-url" class="hidden" style="margin-top:8px" maxlength="300" placeholder="https://contoh.com/" />
+       <div class="small">Kuota hanya bisa ditampilkan untuk akun Muse.</div></div>
      <div class="field"><label for="f-label">Nama akun</label>
        <input type="text" id="f-label" maxlength="60" placeholder="Contoh: Kerja, Pribadi, Klien A" value="${esc(acc ? acc.label : "")}" /></div>
      <div class="field"><label for="f-note">Catatan (opsional)</label>
        <textarea id="f-note" rows="2" maxlength="200" placeholder="Contoh: email yang dipakai, tujuan akun">${esc(acc ? acc.note : "")}</textarea></div>
+     <div class="field"><label for="f-group">Grup (opsional)</label>
+       <input type="text" id="f-group" maxlength="30" list="f-groups" placeholder="Contoh: Kantor, Klien" value="${esc(acc ? acc.group || "" : groupFilter)}" />
+       <datalist id="f-groups">${groupNames().map((g) => `<option value="${esc(g)}"></option>`).join("")}</datalist></div>
      <div class="field"><label>Warna</label>
        <div class="colors" id="f-colors">${COLORS.map(
          (c) => `<button type="button" class="color ${c === color ? "selected" : ""}" data-color="${c}" style="background:${c}" title="${c}"></button>`
@@ -340,6 +413,16 @@ function showAccountDialog(acc) {
     (m) => {
       const label = m.querySelector("#f-label");
       label.focus();
+      const site = m.querySelector("#f-site");
+      const urlBox = m.querySelector("#f-url");
+      const cur = acc ? acc.url : "https://muse.ai/";
+      const preset = SITES.find(([, u]) => hostOf(u) === hostOf(cur));
+      if (preset) site.value = preset[1];
+      else { site.value = "custom"; urlBox.value = cur; urlBox.classList.remove("hidden"); }
+      site.onchange = () => {
+        urlBox.classList.toggle("hidden", site.value !== "custom");
+        if (site.value === "custom") urlBox.focus();
+      };
       m.querySelector("#f-colors").addEventListener("click", (e) => {
         const b = e.target.closest("[data-color]");
         if (!b) return;
@@ -351,14 +434,17 @@ function showAccountDialog(acc) {
         const name = label.value.trim();
         if (!name) { label.focus(); toast("Nama akun wajib diisi.", true); return; }
         const note = m.querySelector("#f-note").value;
+        const group = m.querySelector("#f-group").value;
+        const url = site.value === "custom" ? urlBox.value.trim() : site.value;
+        if (site.value === "custom" && !url) { urlBox.focus(); toast("Isi alamat situsnya.", true); return; }
         try {
           if (editing) {
             const pinned = m.querySelector("#f-pin").checked;
-            await call("update_account", { id: acc.id, label: name, note, color, pinned });
+            await call("update_account", { id: acc.id, label: name, note, color, pinned, url, group });
             closeModal();
           } else {
+            await call("add_account", { label: name, note, color, open: true, url, group });
             closeModal();
-            await call("add_account", { label: name, note, color, open: true });
           }
         } catch (_) { /* toast sudah tampil */ }
       };
@@ -399,6 +485,20 @@ function showSettings() {
            .map(([v, t]) => `<option value="${v}" ${s.quotaRefreshMinutes === v ? "selected" : ""}>${t}</option>`).join("")}
        </select>
        <div class="small">Kuota dibaca dari halaman muse.ai milik tiap akun di komputer ini. Akun yang tertutup menampilkan angka terakhir yang tersimpan.</div></div>
+     <div class="field"><label for="f-hib">Tidurkan akun yang tidak dipakai</label>
+       <select id="f-hib">${[[0, "Mati"], [15, "Setelah 15 menit"], [30, "Setelah 30 menit"], [60, "Setelah 1 jam"], [120, "Setelah 2 jam"]]
+         .map(([v, t]) => `<option value="${v}" ${s.hibernateMinutes === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+       <div class="small">Akun yang tidur ditutup dari memori; login-nya tetap tersimpan.</div></div>
+     <div class="field"><label for="f-theme">Tema</label>
+       <select id="f-theme"><option value="dark" ${s.theme !== "light" ? "selected" : ""}>Gelap</option><option value="light" ${s.theme === "light" ? "selected" : ""}>Terang</option></select></div>
+     <div class="field"><label>Kunci privasi (PIN)</label>
+       <div class="row-btns"><button class="btn" id="m-pin">${state.hasPin ? "Ganti atau hapus PIN" : "Pasang PIN"}</button>
+       ${state.hasPin ? '<button class="btn" id="m-lock">Kunci sekarang</button>' : ""}</div>
+       <div class="small">PIN menyembunyikan semua akun saat aplikasi dibuka atau dikunci (Ctrl+L).</div></div>
+     <div class="field"><label>Cadangan</label>
+       <div class="row-btns"><button class="btn" id="m-export">Simpan cadangan</button><button class="btn" id="m-import">Pulihkan dari file…</button></div>
+       <input type="file" id="f-import" accept=".json,application/json" class="hidden" />
+       <div class="small">Berisi daftar akun, grup, catatan dan kartu teks. Data login dan PIN tidak ikut, jadi setelah dipulihkan tiap akun perlu login lagi. File yang sama bisa dibuka di Multi-Muse versi web.</div></div>
      <div class="field"><label>Folder data ${state.portable ? "(mode portable)" : ""}</label>
        <div class="path">${esc(state.dataDir)}</div>
        <div class="small">Berisi daftar akun dan data login tiap akun. ${state.portable ? "Mode portable: semua data ikut di folder aplikasi." : "Hapus folder ini bila ingin menghapus semua data Multi-Muse."}</div></div>
@@ -410,12 +510,35 @@ function showSettings() {
     (m) => {
       m.querySelector("#m-cancel").onclick = closeModal;
       m.querySelector("#m-folder").onclick = () => invoke("open_data_dir").catch((e) => toast(String(e), true));
+      m.querySelector("#m-pin").onclick = showPinDialog;
+      const lockBtn = m.querySelector("#m-lock");
+      if (lockBtn) lockBtn.onclick = () => { closeModal(); lockNow(); };
+      m.querySelector("#m-export").onclick = async () => {
+        try { const p = await invoke("export_backup"); toast("Cadangan disimpan: " + p.split(/[\\/]/).pop()); }
+        catch (e) { toast(String(e), true); }
+      };
+      const fileInput = m.querySelector("#f-import");
+      m.querySelector("#m-import").onclick = () => fileInput.click();
+      fileInput.onchange = async () => {
+        const f = fileInput.files && fileInput.files[0];
+        if (!f) return;
+        try {
+          const [na, nc] = await invoke("import_backup", { json: await f.text() });
+          closeModal();
+          await call("get_state");
+          toast(`Dipulihkan: ${na} akun, ${nc} kartu. Login lagi di tiap akun.`);
+        } catch (e) { toast(String(e), true); }
+      };
       m.querySelector("#m-save").onclick = async () => {
         const v = Math.max(1, Math.min(8, parseInt(m.querySelector("#f-warm").value, 10) || 3));
         const qi = parseInt(m.querySelector("#f-qint").value, 10);
+        const hib = parseInt(m.querySelector("#f-hib").value, 10) || 0;
+        const theme = m.querySelector("#f-theme").value;
         closeModal();
         await call("set_max_warm", { maxWarm: v }).catch(() => {});
         await call("set_quota_interval", { minutes: Number.isFinite(qi) ? qi : 10 }).catch(() => {});
+        await call("set_hibernate", { minutes: hib }).catch(() => {});
+        await call("set_theme", { theme }).catch(() => {});
         toast("Pengaturan disimpan");
       };
     }
@@ -431,8 +554,8 @@ function showAbout() {
        By <strong>Vibetool.Id</strong>
      </div>
      <p>Kelola banyak akun Meta Muse (muse.ai) dalam satu aplikasi. Setiap akun memakai profil WebView2 yang terpisah, login dilakukan di halaman resmi muse.ai, dan semua data tetap di komputer ini.</p>
-     <p class="small">Sengaja tidak disertakan: rotasi akun otomatis saat kuota habis, persetujuan alat otomatis, dan agen CLI. Fitur seperti itu berisiko melanggar aturan integritas akun Meta.</p>
-     <p class="small">Terinspirasi dari proyek open source muse-switcher (lisensi MIT, © 2026 muse-switcher contributors). Multi-Muse dirilis dengan lisensi MIT. Muse dan Meta adalah merek milik Meta Platforms, Inc.; aplikasi ini tidak berafiliasi dengan Meta.</p>
+     <p class="small">Sengaja tidak disertakan: rotasi akun otomatis saat kuota habis, percakapan otomatis antar-akun, persetujuan alat otomatis, agen CLI, proxy per akun, impor cookie dari browser, dan pemalsuan identitas browser. Fitur seperti itu berisiko melanggar aturan layanan atau membahayakan akun.</p>
+     <p class="small">Terinspirasi dari proyek open source muse-switcher (lisensi MIT, © 2026 muse-switcher contributors) dan ide-ide MuseDesk; semua kode Multi-Muse ditulis sendiri. Multi-Muse dirilis dengan lisensi MIT. Muse dan Meta adalah merek milik Meta Platforms, Inc.; aplikasi ini tidak berafiliasi dengan Meta.</p>
      <div class="modal-actions"><button class="btn btn-primary" id="m-cancel">Tutup</button></div>`,
     (m) => (m.querySelector("#m-cancel").onclick = closeModal)
   );
@@ -450,6 +573,22 @@ function bind() {
   $("search").addEventListener("input", (e) => { filter = e.target.value; render(); });
 
   $("btn-refresh-all").onclick = () => refreshQuota(null);
+  $("btn-split").onclick = toggleSplit;
+  $("btn-swap").onclick = () => call("swap_split").catch(() => {});
+  $("btn-cards").onclick = showCards;
+  $("btn-broadcast").onclick = () => showBroadcast();
+  $("btn-mini").onclick = toggleMini;
+  $("btn-lock").onclick = lockNow;
+  $("lock-go").onclick = tryUnlock;
+  $("lock-pin").addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
+  $("group-bar").addEventListener("click", (e) => {
+    const sleep = e.target.closest("[data-sleep-group]");
+    if (sleep) { call("hibernate_group", { group: sleep.dataset.sleepGroup }).then(() => toast("Grup ditidurkan")).catch(() => {}); return; }
+    const b = e.target.closest("[data-group]");
+    if (b) { groupFilter = b.dataset.group; render(); }
+  });
+  bindSplitter();
+  window.addEventListener("resize", () => { if (state && !state.locked) renderSplit(); });
 
   $("account-list").addEventListener("click", (e) => {
     const rf = e.target.closest("[data-refresh]");
@@ -507,7 +646,24 @@ function bind() {
       return;
     }
     if (!e.ctrlKey || e.altKey || e.metaKey) return;
+    if (state && state.locked) return;
     if (!$("modal-backdrop").classList.contains("hidden")) return;
+    if (e.key === "Tab") {
+      const list = visibleAccounts();
+      if (list.length > 1) {
+        e.preventDefault();
+        const i = list.findIndex((a) => a.id === state.activeId);
+        const next = list[(i + (e.shiftKey ? list.length - 1 : 1)) % list.length];
+        call("switch_account", { id: next.id }).catch(() => {});
+      }
+      return;
+    }
+    const k = e.key.toLowerCase();
+    if (k === "k") { e.preventDefault(); showPalette(); return; }
+    if (k === "l") { e.preventDefault(); lockNow(); return; }
+    if (k === "m") { e.preventDefault(); toggleMini(); return; }
+    if (e.key === "\\") { e.preventDefault(); toggleSplit(); return; }
+    if (e.shiftKey && k === "b") { e.preventDefault(); showBroadcast(); return; }
     if (/^[1-9]$/.test(e.key)) {
       const acc = visibleAccounts()[Number(e.key) - 1];
       if (acc) { e.preventDefault(); call("switch_account", { id: acc.id }).catch(() => {}); }
@@ -524,6 +680,276 @@ function bind() {
   document.addEventListener("contextmenu", (e) => {
     if (!e.target.closest("input, textarea")) e.preventDefault();
   });
+}
+
+// ------------------------------------------------------------ layar bagi
+function renderSplit() {
+  const on = !!(state.splitId && state.activeId && state.openIds.includes(state.splitId));
+  $("splitter").classList.toggle("hidden", !on);
+  $("btn-split").classList.toggle("on", on);
+  $("btn-swap").classList.toggle("hidden", !on);
+  if (on) {
+    const stage = $("stage").getBoundingClientRect();
+    const gap = 8;
+    const lw = Math.round((stage.width - gap) * state.settings.splitRatio);
+    $("splitter").style.left = lw + "px";
+    const right = state.accounts.find((a) => a.id === state.splitId);
+    $("splitter").title = right ? `Kanan: ${right.label}. Seret untuk mengubah lebar.` : "";
+  }
+}
+
+function bindSplitter() {
+  const sp = $("splitter");
+  let dragging = false, last = 0, pending = null;
+  sp.addEventListener("mousedown", (e) => { dragging = true; sp.classList.add("drag"); e.preventDefault(); });
+  window.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    const stage = $("stage").getBoundingClientRect();
+    const ratio = Math.max(0.25, Math.min(0.75, (e.clientX - stage.left) / stage.width));
+    state.settings.splitRatio = ratio;
+    sp.style.left = Math.round((stage.width - 8) * ratio) + "px";
+    pending = ratio;
+    const now = Date.now();
+    if (now - last > 40) { last = now; invoke("set_split_ratio", { ratio, save: false }).catch(() => {}); }
+  });
+  window.addEventListener("mouseup", () => {
+    if (!dragging) return;
+    dragging = false;
+    sp.classList.remove("drag");
+    if (pending != null) invoke("set_split_ratio", { ratio: pending, save: true }).catch(() => {});
+  });
+}
+
+function pickSplit() {
+  const others = state.accounts.filter((a) => a.id !== state.activeId);
+  if (!state.activeId) { toast("Buka satu akun dulu."); return; }
+  if (!others.length) { toast("Tambahkan akun kedua untuk membagi layar."); return; }
+  openModal(
+    `<h2>Bagi layar</h2><p>Pilih akun yang tampil di sisi kanan.</p>
+     <div class="pick-list">${others.map((a) => `<button class="pick" data-pick="${esc(a.id)}"><span class="dot" style="background:${esc(a.color)}"></span>${esc(a.label)}<span class="small">${esc(siteName(a.url))}</span></button>`).join("")}</div>
+     <div class="modal-actions"><button class="btn btn-ghost" id="m-cancel">Batal</button></div>`,
+    (m) => {
+      m.querySelector("#m-cancel").onclick = closeModal;
+      m.querySelector(".pick-list").onclick = async (e) => {
+        const b = e.target.closest("[data-pick]");
+        if (!b) return;
+        closeModal();
+        await call("set_split", { id: b.dataset.pick }).catch(() => {});
+      };
+    }
+  );
+}
+
+function toggleSplit() {
+  if (state.splitId) call("set_split", { id: null }).catch(() => {});
+  else pickSplit();
+}
+
+// --------------------------------------------------------------- kunci PIN
+function renderLock() {
+  const el = $("lock");
+  el.classList.toggle("hidden", !state.locked);
+  if (state.locked && !el.dataset.ready) {
+    el.dataset.ready = "1";
+    const input = $("lock-pin");
+    input.value = "";
+    setTimeout(() => input.focus(), 50);
+  }
+  if (!state.locked) el.dataset.ready = "";
+}
+
+async function tryUnlock() {
+  const input = $("lock-pin");
+  try {
+    await call("unlock_app", { pin: input.value });
+    input.value = "";
+    $("lock-error").textContent = "";
+  } catch (e) {
+    $("lock-error").textContent = String(e);
+    input.select();
+  }
+}
+
+async function lockNow() {
+  if (!state.hasPin) { toast("Pasang PIN dulu di Pengaturan."); return; }
+  closeMenu();
+  await call("lock_app").catch(() => {});
+}
+
+function showPinDialog() {
+  const has = state.hasPin;
+  openModal(
+    `<h2>${has ? "Ganti atau hapus PIN" : "Pasang PIN"}</h2>
+     ${has ? `<div class="field"><label for="p-old">PIN sekarang</label><input type="password" inputmode="numeric" id="p-old" maxlength="12" /></div>` : ""}
+     <div class="field"><label for="p-new">PIN baru (4–12 angka)${has ? ", kosongkan untuk menghapus PIN" : ""}</label><input type="password" inputmode="numeric" id="p-new" maxlength="12" /></div>
+     <div class="field"><label for="p-new2">Ulangi PIN baru</label><input type="password" inputmode="numeric" id="p-new2" maxlength="12" /></div>
+     <p class="small">PIN disimpan sebagai hash di komputer ini. Jika lupa PIN, hapus file multi-muse.json di folder data (daftar akun ikut terhapus, data login tidak).</p>
+     <div class="modal-actions"><button class="btn btn-ghost" id="m-cancel">Batal</button><button class="btn btn-primary" id="m-save">Simpan</button></div>`,
+    (m) => {
+      m.querySelector("#m-cancel").onclick = closeModal;
+      (m.querySelector("#p-old") || m.querySelector("#p-new")).focus();
+      m.querySelector("#m-save").onclick = async () => {
+        const oldPin = has ? m.querySelector("#p-old").value : "";
+        const a = m.querySelector("#p-new").value, b = m.querySelector("#p-new2").value;
+        if (a !== b) { toast("PIN baru tidak sama.", true); return; }
+        if (!has && !a) { toast("Isi PIN baru.", true); return; }
+        try {
+          await call("set_pin", { oldPin, newPin: a ? a : null });
+          closeModal();
+          toast(a ? "PIN disimpan" : "PIN dihapus");
+        } catch (_) {}
+      };
+    }
+  );
+}
+
+// ------------------------------------------------- kartu teks & kirim teks
+function showCards() {
+  const cards = state.cards || [];
+  const active = state.accounts.find((a) => a.id === state.activeId);
+  openModal(
+    `<h2>Kartu teks</h2>
+     <p class="small">Simpan teks yang sering dipakai (profil, gaya tulisan, konteks proyek), lalu sisipkan ke kolom chat akun aktif dengan satu klik. Teks hanya diisi ke kolom, tidak langsung dikirim.</p>
+     <div class="cards">${cards.length ? cards.map((c) => `
+       <div class="card-row" data-card="${esc(c.id)}">
+         <div class="card-main"><div class="card-title">${esc(c.title)}</div><div class="card-text">${esc(c.text.slice(0, 140))}</div></div>
+         <div class="card-acts">
+           <button class="btn btn-sm" data-cact="insert" ${active ? "" : "disabled"} title="${active ? "Sisipkan ke " + esc(active.label) : "Buka akun dulu"}">Sisipkan</button>
+           <button class="btn btn-sm" data-cact="send" title="Kirim teks ini ke beberapa akun">Ke akun lain…</button>
+           <button class="btn btn-sm" data-cact="edit">Ubah</button>
+           <button class="btn btn-sm btn-ghost" data-cact="del" title="Hapus">✕</button>
+         </div>
+       </div>`).join("") : '<div class="empty">Belum ada kartu.</div>'}</div>
+     <div class="modal-actions"><button class="btn" id="m-new">+ Kartu baru</button><button class="btn btn-primary" id="m-cancel">Tutup</button></div>`,
+    (m) => {
+      m.querySelector("#m-cancel").onclick = closeModal;
+      m.querySelector("#m-new").onclick = () => editCard(null);
+      m.querySelector(".cards").onclick = async (e) => {
+        const b = e.target.closest("[data-cact]");
+        if (!b) return;
+        const id = b.closest("[data-card]").dataset.card;
+        const card = cards.find((c) => c.id === id);
+        if (!card) return;
+        if (b.dataset.cact === "insert") {
+          closeModal();
+          await sendText([state.activeId], card.text, false);
+        } else if (b.dataset.cact === "send") {
+          showBroadcast(null, card.text);
+        } else if (b.dataset.cact === "edit") {
+          editCard(card);
+        } else if (b.dataset.cact === "del") {
+          await call("delete_card", { id }).catch(() => {});
+          showCards();
+        }
+      };
+    }
+  );
+}
+
+function editCard(card) {
+  openModal(
+    `<h2>${card ? "Ubah kartu" : "Kartu baru"}</h2>
+     <div class="field"><label for="c-title">Judul</label><input type="text" id="c-title" maxlength="60" value="${esc(card ? card.title : "")}" /></div>
+     <div class="field"><label for="c-text">Isi</label><textarea id="c-text" rows="8" maxlength="8000">${esc(card ? card.text : "")}</textarea></div>
+     <div class="modal-actions"><button class="btn btn-ghost" id="m-cancel">Kembali</button><button class="btn btn-primary" id="m-save">Simpan</button></div>`,
+    (m) => {
+      m.querySelector("#c-title").focus();
+      m.querySelector("#m-cancel").onclick = showCards;
+      m.querySelector("#m-save").onclick = async () => {
+        try {
+          await call("save_card", { id: card ? card.id : null, title: m.querySelector("#c-title").value, text: m.querySelector("#c-text").value });
+          showCards();
+        } catch (_) {}
+      };
+    }
+  );
+}
+
+function showBroadcast(preIds, preText) {
+  const pre = new Set(preIds || (state.activeId ? [state.activeId] : []));
+  const cards = state.cards || [];
+  openModal(
+    `<h2>Kirim teks ke beberapa akun</h2>
+     <p class="small">Teks diisi ke kolom chat tiap akun yang dipilih. Akun yang belum terbuka akan dimuat di latar. Maksimal 12 akun.</p>
+     ${cards.length ? `<div class="field"><label for="b-card">Ambil dari kartu</label><select id="b-card"><option value="">Pilih kartu…</option>${cards.map((c) => `<option value="${esc(c.id)}">${esc(c.title)}</option>`).join("")}</select></div>` : ""}
+     <div class="field"><label for="b-text">Teks</label><textarea id="b-text" rows="6" maxlength="8000">${esc(preText || "")}</textarea></div>
+     <div class="field"><label>Akun tujuan</label>
+       <div class="pick-list checks">${state.accounts.map((a) => `<label class="check"><input type="checkbox" value="${esc(a.id)}" ${pre.has(a.id) ? "checked" : ""}/> <span class="dot" style="background:${esc(a.color)}"></span>${esc(a.label)} <span class="small">${esc(siteName(a.url))}</span></label>`).join("")}</div></div>
+     <label class="check"><input type="checkbox" id="b-send" /> Langsung kirim setelah diisi</label>
+     <p class="small">Tanpa centang ini, teks hanya diisi dan kamu sendiri yang menekan kirim di tiap akun.</p>
+     <div class="modal-actions"><button class="btn btn-ghost" id="m-cancel">Batal</button><button class="btn btn-primary" id="m-go">Isi teks</button></div>`,
+    (m) => {
+      m.querySelector("#m-cancel").onclick = closeModal;
+      const sel = m.querySelector("#b-card");
+      if (sel) sel.onchange = () => { const c = cards.find((x) => x.id === sel.value); if (c) m.querySelector("#b-text").value = c.text; };
+      const sendBox = m.querySelector("#b-send");
+      sendBox.onchange = () => { m.querySelector("#m-go").textContent = sendBox.checked ? "Isi & kirim" : "Isi teks"; };
+      m.querySelector("#b-text").focus();
+      m.querySelector("#m-go").onclick = async () => {
+        const ids = Array.from(m.querySelectorAll(".checks input:checked")).map((x) => x.value);
+        const text = m.querySelector("#b-text").value;
+        if (!text.trim()) { toast("Teks masih kosong.", true); return; }
+        if (!ids.length) { toast("Pilih minimal satu akun.", true); return; }
+        closeModal();
+        await sendText(ids, text, sendBox.checked);
+      };
+    }
+  );
+}
+
+async function sendText(ids, text, send) {
+  toast(ids.length > 1 ? `Mengisi teks ke ${ids.length} akun…` : "Mengisi teks…");
+  try {
+    const r = await invoke("insert_text", { ids, text, send });
+    await call("get_state").catch(() => {});
+    if (r.failed.length) toast(`Berhasil di ${r.ok} akun. Kolom chat tidak ditemukan di: ${r.failed.join(", ")}`, true);
+    else toast(send ? `Terkirim ke ${r.ok} akun` : `Teks sudah diisi di ${r.ok} akun`);
+  } catch (e) { toast(String(e), true); }
+}
+
+// --------------------------------------------------------- palet perintah
+function showPalette() {
+  const actions = [
+    ["Tambah akun", () => showAccountDialog(null)],
+    ["Bagi layar", toggleSplit],
+    ["Kartu teks", showCards],
+    ["Kirim teks ke beberapa akun", () => showBroadcast()],
+    ["Segarkan kuota", () => refreshQuota(null)],
+    ["Mode mini", toggleMini],
+    ["Kunci (PIN)", lockNow],
+    ["Pengaturan", showSettings],
+  ];
+  openModal(
+    `<input type="text" id="pal-q" class="pal-input" placeholder="Cari akun atau perintah…" autocomplete="off" />
+     <div class="pal-list" id="pal-list"></div>`,
+    (m) => {
+      const q = m.querySelector("#pal-q");
+      const list = m.querySelector("#pal-list");
+      let items = [], sel = 0;
+      const draw = () => {
+        const t = q.value.trim().toLowerCase();
+        items = state.accounts.filter((a) => !t || a.label.toLowerCase().includes(t) || (a.group || "").toLowerCase().includes(t))
+          .map((a) => ({ label: a.label, sub: siteName(a.url) + (a.group ? " · " + a.group : ""), run: () => call("switch_account", { id: a.id }) }))
+          .concat(actions.filter(([n]) => !t || n.toLowerCase().includes(t)).map(([n, f]) => ({ label: n, sub: "perintah", run: f })));
+        sel = Math.min(sel, Math.max(0, items.length - 1));
+        list.innerHTML = items.map((it, i) => `<button class="pal-item ${i === sel ? "on" : ""}" data-i="${i}"><span>${esc(it.label)}</span><span class="small">${esc(it.sub)}</span></button>`).join("") || '<div class="empty">Tidak ada yang cocok.</div>';
+      };
+      const run = (i) => { const it = items[i]; if (!it) return; closeModal(); Promise.resolve(it.run()).catch(() => {}); };
+      q.addEventListener("input", () => { sel = 0; draw(); });
+      q.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown") { sel = Math.min(items.length - 1, sel + 1); draw(); e.preventDefault(); }
+        else if (e.key === "ArrowUp") { sel = Math.max(0, sel - 1); draw(); e.preventDefault(); }
+        else if (e.key === "Enter") run(sel);
+      });
+      list.onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) run(Number(b.dataset.i)); };
+      draw();
+      q.focus();
+    }
+  );
+}
+
+async function toggleMini() {
+  await call("set_mini", { on: !state.mini }).catch(() => {});
 }
 
 async function refreshQuota(id) {

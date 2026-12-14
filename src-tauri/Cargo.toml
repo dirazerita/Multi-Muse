@@ -22,6 +22,7 @@ uuid = { version = "1", features = ["v4"] }
 url = "2"
 dirs = "5"
 tokio = { version = "1", features = ["sync", "time"] }
+sha2 = "0.10"
 
 [profile.release]
 codegen-units = 1

@@ -3,6 +3,7 @@
 //!
 //! Terinspirasi dari muse-switcher (MIT, © 2026 muse-switcher contributors).
 
+mod inject;
 mod manager;
 mod quota;
 mod store;
@@ -12,6 +13,16 @@ use std::sync::Arc;
 use tauri::{AppHandle, LogicalPosition, LogicalSize, State, Webview};
 
 type Mgr<'a> = State<'a, Arc<AppManager>>;
+
+/// Seperti `guard`, tetapi juga menolak saat aplikasi dikunci PIN.
+fn guard_open(webview: &Webview, mgr: &Mgr<'_>) -> Result<(), String> {
+  guard(webview)?;
+  if mgr.is_locked() {
+    Err("Multi-Muse sedang dikunci.".into())
+  } else {
+    Ok(())
+  }
+}
 
 /// Hanya panel pengelola lokal yang boleh memanggil perintah aplikasi.
 fn guard(webview: &Webview) -> Result<(), String> {
@@ -29,6 +40,7 @@ async fn get_state(webview: Webview, mgr: Mgr<'_>) -> Result<Snapshot, String> {
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 async fn add_account(
   app: AppHandle,
   webview: Webview,
@@ -37,9 +49,11 @@ async fn add_account(
   note: String,
   color: String,
   open: bool,
+  url: Option<String>,
+  group: Option<String>,
 ) -> Result<Snapshot, String> {
-  guard(&webview)?;
-  let id = mgr.add_account(&label, &note, &color)?;
+  guard_open(&webview, &mgr)?;
+  let id = mgr.add_account(&label, &note, &color, url.as_deref().unwrap_or(""), group.as_deref().unwrap_or(""))?;
   if open {
     mgr.switch_account(&app, &id)?;
   }
@@ -47,7 +61,9 @@ async fn add_account(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 async fn update_account(
+  app: AppHandle,
   webview: Webview,
   mgr: Mgr<'_>,
   id: String,
@@ -55,62 +71,64 @@ async fn update_account(
   note: String,
   color: String,
   pinned: bool,
+  url: Option<String>,
+  group: Option<String>,
 ) -> Result<Snapshot, String> {
-  guard(&webview)?;
-  mgr.update_account(&id, &label, &note, &color, pinned)?;
+  guard_open(&webview, &mgr)?;
+  mgr.update_account(&id, &label, &note, &color, pinned, url.as_deref(), group.as_deref(), &app)?;
   Ok(mgr.snapshot())
 }
 
 #[tauri::command]
 async fn move_account(webview: Webview, mgr: Mgr<'_>, id: String, delta: i32) -> Result<Snapshot, String> {
-  guard(&webview)?;
+  guard_open(&webview, &mgr)?;
   mgr.move_account(&id, delta)?;
   Ok(mgr.snapshot())
 }
 
 #[tauri::command]
 async fn switch_account(app: AppHandle, webview: Webview, mgr: Mgr<'_>, id: String) -> Result<Snapshot, String> {
-  guard(&webview)?;
+  guard_open(&webview, &mgr)?;
   mgr.switch_account(&app, &id)?;
   Ok(mgr.snapshot())
 }
 
 #[tauri::command]
 async fn close_account(app: AppHandle, webview: Webview, mgr: Mgr<'_>, id: String) -> Result<Snapshot, String> {
-  guard(&webview)?;
+  guard_open(&webview, &mgr)?;
   mgr.close_account(&app, &id);
   Ok(mgr.snapshot())
 }
 
 #[tauri::command]
 async fn clear_session(app: AppHandle, webview: Webview, mgr: Mgr<'_>, id: String) -> Result<Snapshot, String> {
-  guard(&webview)?;
+  guard_open(&webview, &mgr)?;
   mgr.clear_session(&app, &id)?;
   Ok(mgr.snapshot())
 }
 
 #[tauri::command]
 async fn delete_account(app: AppHandle, webview: Webview, mgr: Mgr<'_>, id: String) -> Result<Snapshot, String> {
-  guard(&webview)?;
+  guard_open(&webview, &mgr)?;
   mgr.delete_account(&app, &id)?;
   Ok(mgr.snapshot())
 }
 
 #[tauri::command]
 async fn navigate(app: AppHandle, webview: Webview, mgr: Mgr<'_>, action: String) -> Result<(), String> {
-  guard(&webview)?;
+  guard_open(&webview, &mgr)?;
   mgr.navigate(&app, &action)
 }
 
 #[tauri::command]
 async fn current_url(app: AppHandle, webview: Webview, mgr: Mgr<'_>) -> Result<String, String> {
-  guard(&webview)?;
+  guard_open(&webview, &mgr)?;
   mgr.current_url(&app)
 }
 
 #[tauri::command]
 async fn open_in_browser(app: AppHandle, webview: Webview, mgr: Mgr<'_>) -> Result<(), String> {
-  guard(&webview)?;
+  guard_open(&webview, &mgr)?;
   mgr.open_current_in_browser(&app)
 }
 
@@ -128,21 +146,21 @@ async fn set_sidebar_collapsed(
   mgr: Mgr<'_>,
   collapsed: bool,
 ) -> Result<Snapshot, String> {
-  guard(&webview)?;
+  guard_open(&webview, &mgr)?;
   mgr.set_sidebar_collapsed(&app, collapsed);
   Ok(mgr.snapshot())
 }
 
 #[tauri::command]
 async fn set_max_warm(app: AppHandle, webview: Webview, mgr: Mgr<'_>, max_warm: usize) -> Result<Snapshot, String> {
-  guard(&webview)?;
+  guard_open(&webview, &mgr)?;
   mgr.set_max_warm(&app, max_warm);
   Ok(mgr.snapshot())
 }
 
 #[tauri::command]
 async fn open_data_dir(webview: Webview, mgr: Mgr<'_>) -> Result<(), String> {
-  guard(&webview)?;
+  guard_open(&webview, &mgr)?;
   mgr.open_data_dir()
 }
 
@@ -153,15 +171,138 @@ async fn refresh_quota(
   mgr: Mgr<'_>,
   id: Option<String>,
 ) -> Result<Snapshot, String> {
-  guard(&webview)?;
+  guard_open(&webview, &mgr)?;
   mgr.refresh_quota(&app, id.as_deref())?;
   Ok(mgr.snapshot())
 }
 
 #[tauri::command]
 async fn set_quota_interval(webview: Webview, mgr: Mgr<'_>, minutes: u32) -> Result<Snapshot, String> {
-  guard(&webview)?;
+  guard_open(&webview, &mgr)?;
   mgr.set_quota_interval(minutes);
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
+async fn set_split(app: AppHandle, webview: Webview, mgr: Mgr<'_>, id: Option<String>) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.set_split(&app, id.as_deref())?;
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
+async fn set_split_ratio(app: AppHandle, webview: Webview, mgr: Mgr<'_>, ratio: f64, save: bool) -> Result<(), String> {
+  guard_open(&webview, &mgr)?;
+  mgr.set_split_ratio(&app, ratio, save);
+  Ok(())
+}
+
+#[tauri::command]
+async fn swap_split(app: AppHandle, webview: Webview, mgr: Mgr<'_>) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.swap_split(&app);
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
+async fn hibernate_group(app: AppHandle, webview: Webview, mgr: Mgr<'_>, group: String) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.hibernate_group(&app, &group);
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
+async fn set_hibernate(webview: Webview, mgr: Mgr<'_>, minutes: u32) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.set_hibernate(minutes);
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
+async fn set_theme(webview: Webview, mgr: Mgr<'_>, theme: String) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.set_theme(&theme);
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
+async fn set_pin(webview: Webview, mgr: Mgr<'_>, old_pin: String, new_pin: Option<String>) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.set_pin(&old_pin, new_pin.as_deref())?;
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
+async fn lock_app(app: AppHandle, webview: Webview, mgr: Mgr<'_>) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.lock_now(&app)?;
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
+async fn unlock_app(app: AppHandle, webview: Webview, mgr: Mgr<'_>, pin: String) -> Result<Snapshot, String> {
+  guard(&webview)?;
+  mgr.unlock(&app, &pin)?;
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
+async fn save_card(
+  webview: Webview,
+  mgr: Mgr<'_>,
+  id: Option<String>,
+  title: String,
+  text: String,
+) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.save_card(id.as_deref(), &title, &text)?;
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
+async fn delete_card(webview: Webview, mgr: Mgr<'_>, id: String) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.delete_card(&id);
+  Ok(mgr.snapshot())
+}
+
+#[derive(serde::Serialize)]
+struct InsertResult {
+  ok: usize,
+  failed: Vec<String>,
+}
+
+#[tauri::command]
+async fn insert_text(
+  app: AppHandle,
+  webview: Webview,
+  mgr: Mgr<'_>,
+  ids: Vec<String>,
+  text: String,
+  send: bool,
+) -> Result<InsertResult, String> {
+  guard_open(&webview, &mgr)?;
+  let m = Arc::clone(&mgr);
+  let (ok, failed) = m.insert_text(&app, ids, text, send).await?;
+  Ok(InsertResult { ok, failed })
+}
+
+#[tauri::command]
+async fn export_backup(webview: Webview, mgr: Mgr<'_>) -> Result<String, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.export_backup()
+}
+
+#[tauri::command]
+async fn import_backup(webview: Webview, mgr: Mgr<'_>, json: String) -> Result<(usize, usize), String> {
+  guard_open(&webview, &mgr)?;
+  mgr.import_backup(&json)
+}
+
+#[tauri::command]
+async fn set_mini(app: AppHandle, webview: Webview, mgr: Mgr<'_>, on: bool) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.set_mini(&app, on)?;
   Ok(mgr.snapshot())
 }
 
@@ -237,6 +378,9 @@ pub fn run() {
         loop {
           tokio::time::sleep(std::time::Duration::from_secs(3)).await;
           mgr_quota.quota_tick(&app_quota).await;
+          if mgr_quota.hibernate_tick(&app_quota) {
+            let _ = tauri::Emitter::emit_to(&app_quota, MANAGER_WEBVIEW, manager::STATE_EVENT, ());
+          }
         }
       });
       Ok(())
@@ -259,6 +403,21 @@ pub fn run() {
       open_data_dir,
       refresh_quota,
       set_quota_interval,
+      set_split,
+      set_split_ratio,
+      swap_split,
+      hibernate_group,
+      set_hibernate,
+      set_theme,
+      set_pin,
+      lock_app,
+      unlock_app,
+      save_card,
+      delete_card,
+      insert_text,
+      export_backup,
+      import_backup,
+      set_mini,
     ])
     .run(tauri::generate_context!())
     .expect("Multi-Muse gagal dijalankan");

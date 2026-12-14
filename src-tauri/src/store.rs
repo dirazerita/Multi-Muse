@@ -35,6 +35,47 @@ pub struct Account {
   pub last_used_ms: i64,
   /// Kuota/pemakaian terakhir yang terbaca dari sesi akun ini.
   pub quota: Option<crate::quota::Quota>,
+  /// Situs yang dibuka akun ini. Bawaan muse.ai; bisa juga situs AI lain.
+  pub url: String,
+  /// Nama grup/ruang kerja (kosong = tanpa grup).
+  pub group: String,
+}
+
+pub const DEFAULT_SITE: &str = "https://muse.ai/";
+
+/// Rapikan alamat situs dari pengguna. Hanya https dengan nama host.
+pub fn normalize_site_url(raw: &str) -> Option<String> {
+  let t = raw.trim();
+  if t.is_empty() {
+    return None;
+  }
+  let with_scheme = if t.contains("://") { t.to_string() } else { format!("https://{t}") };
+  let u = url::Url::parse(&with_scheme).ok()?;
+  if u.scheme() != "https" || u.host_str().is_none_or(|h| h.is_empty()) || !u.username().is_empty() || u.password().is_some() {
+    return None;
+  }
+  let s = u.to_string();
+  if s.len() > 300 {
+    return None;
+  }
+  Some(s)
+}
+
+/// Apakah alamat ini milik muse.ai (kuota hanya dibaca untuk Muse).
+pub fn is_muse_url(raw: &str) -> bool {
+  url::Url::parse(raw)
+    .ok()
+    .and_then(|u| u.host_str().map(|h| h.to_ascii_lowercase()))
+    .is_some_and(|h| h == "muse.ai" || h.ends_with(".muse.ai"))
+}
+
+/// Kartu konteks: potongan teks yang bisa disisipkan ke kolom chat.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Card {
+  pub id: String,
+  pub title: String,
+  pub text: String,
 }
 
 impl Default for Account {
@@ -49,6 +90,8 @@ impl Default for Account {
       created_ms: 0,
       last_used_ms: 0,
       quota: None,
+      url: DEFAULT_SITE.into(),
+      group: String::new(),
     }
   }
 }
@@ -62,7 +105,18 @@ pub struct Settings {
   /// Selang pembaruan kuota otomatis untuk akun yang sedang terbuka
   /// (menit). 0 berarti hanya saat akun dibuka atau diminta manual.
   pub quota_refresh_minutes: u32,
+  /// Tutup otomatis akun yang tidak dipakai selama sekian menit (0 = mati).
+  pub hibernate_minutes: u32,
+  /// "dark" atau "light".
+  pub theme: String,
+  /// Hash PIN kunci privasi (kosong = tanpa PIN).
+  pub pin_hash: String,
+  pub pin_salt: String,
+  /// Lebar panel kiri saat layar dibagi (0.25–0.75).
+  pub split_ratio: f64,
 }
+
+pub const HIBERNATE_CHOICES: &[u32] = &[0, 15, 30, 60, 120];
 
 pub const QUOTA_REFRESH_CHOICES: &[u32] = &[0, 5, 10, 15, 30, 60];
 pub const DEFAULT_QUOTA_REFRESH_MINUTES: u32 = 10;
@@ -73,6 +127,11 @@ impl Default for Settings {
       max_warm: DEFAULT_MAX_WARM,
       sidebar_collapsed: false,
       quota_refresh_minutes: DEFAULT_QUOTA_REFRESH_MINUTES,
+      hibernate_minutes: 0,
+      theme: "dark".into(),
+      pin_hash: String::new(),
+      pin_salt: String::new(),
+      split_ratio: 0.5,
     }
   }
 }
@@ -86,6 +145,7 @@ pub struct StoreFile {
   pub last_active_id: Option<String>,
   /// Folder profil yang menunggu dihapus (mis. masih terkunci oleh WebView2).
   pub pending_delete: Vec<String>,
+  pub cards: Vec<Card>,
 }
 
 /// Lokasi data aplikasi.
@@ -181,6 +241,22 @@ pub fn load(path: &Path) -> StoreFile {
       a.label = "Akun Muse".into();
     }
     a.note = clamp_text(&a.note, 200);
+    a.url = normalize_site_url(&a.url).unwrap_or_else(|| DEFAULT_SITE.into());
+    a.group = clamp_text(&a.group, 30);
+  }
+  store.cards.retain(|c| is_valid_id(&c.id));
+  for c in store.cards.iter_mut() {
+    c.title = clamp_text(&c.title, 60);
+    c.text = clamp_multiline(&c.text, 8000);
+  }
+  if !HIBERNATE_CHOICES.contains(&store.settings.hibernate_minutes) {
+    store.settings.hibernate_minutes = 0;
+  }
+  if store.settings.theme != "light" {
+    store.settings.theme = "dark".into();
+  }
+  if !(0.25..=0.75).contains(&store.settings.split_ratio) {
+    store.settings.split_ratio = 0.5;
   }
   store.pending_delete.retain(|id| is_valid_id(id));
   store.settings.max_warm = store.settings.max_warm.clamp(1, MAX_WARM_LIMIT);
@@ -222,9 +298,37 @@ pub fn clamp_text(s: &str, max_chars: usize) -> String {
     .to_string()
 }
 
+/// Seperti `clamp_text`, tetapi baris baru dan tab dipertahankan.
+pub fn clamp_multiline(s: &str, max_chars: usize) -> String {
+  s.replace("\r\n", "\n")
+    .chars()
+    .filter(|c| *c == '\n' || *c == '\t' || !c.is_control())
+    .take(max_chars)
+    .collect::<String>()
+    .trim()
+    .to_string()
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn site_urls() {
+    assert_eq!(normalize_site_url("chatgpt.com").as_deref(), Some("https://chatgpt.com/"));
+    assert_eq!(normalize_site_url(" https://muse.ai ").as_deref(), Some("https://muse.ai/"));
+    assert!(normalize_site_url("http://example.com").is_none());
+    assert!(normalize_site_url("javascript:alert(1)").is_none());
+    assert!(normalize_site_url("https://user:pw@example.com").is_none());
+    assert!(normalize_site_url("").is_none());
+    assert!(is_muse_url("https://www.muse.ai/chat"));
+    assert!(!is_muse_url("https://notmuse.ai/"));
+  }
+
+  #[test]
+  fn multiline_kept() {
+    assert_eq!(clamp_multiline("  a\r\nb\u{0007}\tc ", 100), "a\nb\tc");
+  }
 
   #[test]
   fn ids_must_be_uuids() {
