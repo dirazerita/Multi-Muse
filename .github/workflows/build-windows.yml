@@ -1,0 +1,93 @@
+name: Build Windows (MSI + Portable)
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Setup Node.js (Tauri CLI)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Unit tests
+        working-directory: src-tauri
+        run: cargo test --locked
+
+      - name: Build release + MSI
+        shell: pwsh
+        run: npx --yes @tauri-apps/cli@2 build --bundles msi
+
+      - name: Package MSI, portable zip and checksums
+        shell: pwsh
+        run: |
+          $ver = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $out = "dist"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+
+          $msi = Get-ChildItem "src-tauri/target/release/bundle/msi" -Filter "*.msi" | Select-Object -First 1
+          if (-not $msi) { throw "MSI tidak ditemukan" }
+          $msiName = "Multi-Muse-$ver-Windows-x64.msi"
+          Copy-Item $msi.FullName (Join-Path $out $msiName)
+
+          $exe = "src-tauri/target/release/Multi-Muse.exe"
+          if (-not (Test-Path $exe)) { throw "Multi-Muse.exe tidak ditemukan" }
+          $stage = "portable/Multi-Muse-$ver-Portable"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item $exe (Join-Path $stage "Multi-Muse.exe")
+          Set-Content -Path (Join-Path $stage "portable.flag") -Value "Mode portable Multi-Muse: data disimpan di folder MultiMuseData di samping file ini." -Encoding utf8
+          Copy-Item "packaging/BACA-SAYA-PORTABLE.txt" (Join-Path $stage "BACA-SAYA.txt")
+          Copy-Item "LICENSE" (Join-Path $stage "LICENSE.txt")
+          Copy-Item "THIRD_PARTY_NOTICES.md" (Join-Path $stage "THIRD_PARTY_NOTICES.md")
+          $zipName = "Multi-Muse-$ver-Windows-x64-Portable.zip"
+          Compress-Archive -Path $stage -DestinationPath (Join-Path $out $zipName) -Force
+
+          $lines = Get-ChildItem $out -File | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
+          }
+          $lines | Out-File -FilePath (Join-Path $out "SHA256SUMS.txt") -Encoding ascii
+          Get-ChildItem $out | Format-Table Name, Length
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Multi-Muse-Windows-x64
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag --repo "${{ github.repository }}" *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --repo "${{ github.repository }}" --title "Multi-Muse $tag" --notes-file packaging/RELEASE_NOTES.md
+          }
+          gh release upload $tag (Get-ChildItem dist -File).FullName --repo "${{ github.repository }}" --clobber

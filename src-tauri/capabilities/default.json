@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "manager-local-only",
+  "description": "Hanya panel pengelola lokal Multi-Muse yang mendapat akses IPC. Halaman muse.ai tidak mendapat akses apa pun.",
+  "local": true,
+  "windows": ["main"],
+  "webviews": ["manager"],
+  "permissions": ["core:default"]
+}

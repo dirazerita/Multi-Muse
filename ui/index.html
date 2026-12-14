@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Multi-Muse — Dibuat Oleh Harindra Darmawan · By Vibetool.Id</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <img src="logo.png" alt="" class="brand-logo" />
+        <div class="brand-text">
+          <div class="brand-name">Multi-Muse</div>
+          <div class="brand-sub">Kelola banyak akun Muse</div>
+        </div>
+      </div>
+
+      <button class="btn btn-primary add-btn" id="btn-add" title="Tambah akun (Ctrl+N)">
+        <span class="plus">+</span><span class="label">Tambah Akun</span>
+      </button>
+
+      <div class="search-wrap">
+        <input id="search" class="search" type="search" placeholder="Cari akun…" autocomplete="off" />
+      </div>
+
+      <div class="account-list" id="account-list"></div>
+
+      <div class="sidebar-footer">
+        <div class="footer-actions">
+          <button class="icon-btn" id="btn-settings" title="Pengaturan">⚙</button>
+          <button class="icon-btn" id="btn-about" title="Tentang Multi-Muse">ⓘ</button>
+        </div>
+        <div class="credit">
+          <div>Dibuat Oleh <strong>Harindra Darmawan</strong></div>
+          <div class="credit-by">By <strong>Vibetool.Id</strong></div>
+        </div>
+      </div>
+    </aside>
+
+    <header class="topbar" id="topbar">
+      <button class="icon-btn" id="btn-collapse" title="Ciutkan / lebarkan panel (Ctrl+B)">☰</button>
+      <div class="current" id="current">
+        <span class="dot" id="current-dot"></span>
+        <div class="current-text">
+          <div class="current-name" id="current-name">Belum ada akun dibuka</div>
+          <div class="current-note" id="current-note"></div>
+        </div>
+      </div>
+      <div class="nav" id="nav">
+        <button class="icon-btn" data-nav="back" title="Kembali">←</button>
+        <button class="icon-btn" data-nav="forward" title="Maju">→</button>
+        <button class="icon-btn" data-nav="reload" title="Muat ulang">⟳</button>
+        <button class="icon-btn" data-nav="home" title="Beranda Muse">⌂</button>
+        <button class="icon-btn" id="btn-copy" title="Salin tautan halaman">⧉</button>
+        <button class="icon-btn" id="btn-external" title="Buka halaman ini di browser">↗</button>
+      </div>
+    </header>
+
+    <main class="stage" id="stage">
+      <section class="welcome" id="welcome">
+        <img src="logo.png" alt="" class="welcome-logo" />
+        <h1>Selamat datang di Multi-Muse</h1>
+        <p class="lead">Satu aplikasi untuk banyak akun Meta Muse. Setiap akun punya sesi login sendiri yang terpisah.</p>
+        <ol class="steps">
+          <li><strong>Tambah akun</strong> dan beri nama, misalnya “Kerja” atau “Pribadi”.</li>
+          <li><strong>Login</strong> langsung lewat halaman resmi muse.ai yang terbuka di kanan.</li>
+          <li><strong>Ganti akun</strong> dengan satu klik, atau Ctrl+1 sampai Ctrl+9.</li>
+        </ol>
+        <button class="btn btn-primary" id="btn-add-2">+ Tambah Akun Pertama</button>
+        <p class="privacy">Semua data tersimpan di komputer ini saja. Multi-Muse tidak mengirim data ke server mana pun.</p>
+      </section>
+      <section class="loading hidden" id="loading">
+        <div class="spinner"></div>
+        <div>Membuka muse.ai…</div>
+      </section>
+    </main>
+  </div>
+
+  <div class="menu hidden" id="menu"></div>
+  <div class="modal-backdrop hidden" id="modal-backdrop">
+    <div class="modal" id="modal" role="dialog" aria-modal="true"></div>
+  </div>
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

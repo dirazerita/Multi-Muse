@@ -1,0 +1,24 @@
+Multi-Muse — versi Portable
+Dibuat Oleh Harindra Darmawan · By Vibetool.Id
+==============================================
+
+Cara pakai
+1. Ekstrak seluruh isi zip ke satu folder (misalnya di flashdisk atau D:\Apps\Multi-Muse).
+2. Jalankan Multi-Muse.exe.
+3. Klik "Tambah Akun", beri nama, lalu login di halaman resmi muse.ai.
+
+Mode portable
+- Karena ada file portable.flag, semua data (daftar akun dan data login tiap akun)
+  disimpan di folder "MultiMuseData" di samping Multi-Muse.exe.
+- Jangan hapus portable.flag bila ingin tetap memakai mode portable.
+- Untuk menghapus semua data, tutup aplikasi lalu hapus folder MultiMuseData.
+
+Kebutuhan
+- Windows 10 atau 11 (64-bit) dengan Microsoft Edge WebView2 Runtime
+  (sudah terpasang di hampir semua Windows 10/11).
+
+Peringatan Windows SmartScreen
+- File ini belum ditandatangani sertifikat kode, jadi Windows bisa menampilkan
+  "Windows protected your PC". Klik "More info" lalu "Run anyway".
+
+Lisensi: MIT. Lihat LICENSE.txt dan THIRD_PARTY_NOTICES.md.

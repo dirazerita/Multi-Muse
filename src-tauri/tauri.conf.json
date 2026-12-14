@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Multi-Muse",
+  "mainBinaryName": "Multi-Muse",
+  "version": "0.1.0",
+  "identifier": "id.vibetool.multimuse",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["msi"],
+    "publisher": "Vibetool.Id",
+    "copyright": "© 2026 Harindra Darmawan · Vibetool.Id",
+    "category": "Productivity",
+    "shortDescription": "Kelola banyak akun Meta Muse dalam satu aplikasi",
+    "longDescription": "Multi-Muse: pengelola banyak akun Meta Muse (muse.ai) untuk Windows dengan sesi terpisah per akun. Dibuat Oleh Harindra Darmawan, By Vibetool.Id.",
+    "homepage": "https://vibetool.id",
+    "license": "MIT",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "wix": {
+        "language": ["en-US"],
+        "upgradeCode": "6f0d3a8e-2c41-4b7e-9a55-1d3c7b2e8f41"
+      }
+    }
+  }
+}
