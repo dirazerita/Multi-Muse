@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest">⬇️ Unduh MSI &amp; Portable (Releases)</a>
+  <a href="https://github.com/dirazerita/Multi-Muse/releases/latest">⬇️ Unduh MSI &amp; Portable (Releases)</a>
 </p>
 
 ---
@@ -46,7 +46,7 @@ Beberapa fitur di muse-switcher tidak dibuat di sini karena berisiko terhadap ak
 
 ## Unduh dan pasang
 
-Buka halaman [Releases](../../releases/latest), lalu pilih:
+Buka halaman [Releases](https://github.com/dirazerita/Multi-Muse/releases/latest), lalu pilih:
 
 | File | Untuk |
 | --- | --- |
