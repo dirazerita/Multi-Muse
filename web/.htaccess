@@ -1,0 +1,11 @@
+# Multi-Muse Web
+Options -Indexes
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "no-referrer"
+  Header always set X-Frame-Options "DENY"
+  Header always set Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'"
+</IfModule>
+<FilesMatch "\.(md|sample\.php|lock|tmp)$">
+  Require all denied
+</FilesMatch>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Multi-Muse Web — Dibuat Oleh Harindra Darmawan · By Vibetool.Id</title>
+  <link rel="icon" href="logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="logo.png" alt="" class="brand-logo" />
+      <div>
+        <div class="brand-name">Multi-Muse <span class="tag">Web</span></div>
+        <div class="brand-sub">Dasbor akun Muse &amp; AI lain</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="sync-state" id="sync-state"></span>
+      <button class="btn" id="btn-cards">🗂 Kartu teks</button>
+      <button class="btn" id="btn-settings">⚙ Pengaturan</button>
+      <button class="btn btn-primary" id="btn-add">+ Tambah akun</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="notice" id="notice">
+      Versi web ini adalah dasbor: daftar akun, catatan, kuota yang kamu catat sendiri, dan tautan cepat.
+      Situs AI dibuka di tab baru dengan login masing-masing. Untuk sesi login terpisah per akun dan kuota
+      yang terbaca otomatis, pakai Multi-Muse versi Windows atau Android.
+      <button class="link-btn" id="notice-close">Mengerti</button>
+    </section>
+
+    <div class="toolbar">
+      <input id="search" class="search" type="search" placeholder="Cari akun…" autocomplete="off" />
+      <div class="chips" id="groups"></div>
+    </div>
+
+    <section class="summary" id="summary"></section>
+    <section class="grid" id="grid"></section>
+  </main>
+
+  <footer class="foot">
+    <div>Dibuat Oleh <strong>Harindra Darmawan</strong> · By <strong>Vibetool.Id</strong></div>
+    <div class="muted small" id="foot-version"></div>
+  </footer>
+
+  <div class="modal-backdrop hidden" id="modal-backdrop">
+    <div class="modal" id="modal" role="dialog" aria-modal="true"></div>
+  </div>
+  <div class="toast hidden" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

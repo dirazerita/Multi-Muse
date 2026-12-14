@@ -1,6 +1,6 @@
 [package]
 name = "multi-muse"
-version = "0.2.0"
+version = "0.3.0"
 description = "Multi-Muse — pengelola banyak akun Meta Muse untuk Windows. Dibuat Oleh Harindra Darmawan, By Vibetool.Id"
 authors = ["Harindra Darmawan <Vibetool.Id>"]
 license = "MIT"
