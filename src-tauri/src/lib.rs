@@ -4,6 +4,7 @@
 //! Terinspirasi dari muse-switcher (MIT, © 2026 muse-switcher contributors).
 
 mod manager;
+mod quota;
 mod store;
 
 use manager::{AppManager, Snapshot, MAIN_WINDOW, MANAGER_WEBVIEW};
@@ -145,6 +146,25 @@ async fn open_data_dir(webview: Webview, mgr: Mgr<'_>) -> Result<(), String> {
   mgr.open_data_dir()
 }
 
+#[tauri::command]
+async fn refresh_quota(
+  app: AppHandle,
+  webview: Webview,
+  mgr: Mgr<'_>,
+  id: Option<String>,
+) -> Result<Snapshot, String> {
+  guard(&webview)?;
+  mgr.refresh_quota(&app, id.as_deref())?;
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
+async fn set_quota_interval(webview: Webview, mgr: Mgr<'_>, minutes: u32) -> Result<Snapshot, String> {
+  guard(&webview)?;
+  mgr.set_quota_interval(minutes);
+  Ok(mgr.snapshot())
+}
+
 pub fn run() {
   let paths = store::Paths::detect();
   let mgr = AppManager::new(paths);
@@ -208,6 +228,17 @@ pub fn run() {
           let _ = mgr_boot.switch_account(&app_boot, &id);
         }
       });
+
+      // Pembaca kuota: hanya membaca data pemakaian dari sesi tiap akun
+      // yang sedang terbuka. Tidak pernah berpindah akun secara otomatis.
+      let app_quota = app.handle().clone();
+      let mgr_quota = Arc::clone(&mgr);
+      tauri::async_runtime::spawn(async move {
+        loop {
+          tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+          mgr_quota.quota_tick(&app_quota).await;
+        }
+      });
       Ok(())
     })
     .invoke_handler(tauri::generate_handler![
@@ -226,6 +257,8 @@ pub fn run() {
       set_sidebar_collapsed,
       set_max_warm,
       open_data_dir,
+      refresh_quota,
+      set_quota_interval,
     ])
     .run(tauri::generate_context!())
     .expect("Multi-Muse gagal dijalankan");

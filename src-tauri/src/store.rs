@@ -33,6 +33,8 @@ pub struct Account {
   pub pinned: bool,
   pub created_ms: i64,
   pub last_used_ms: i64,
+  /// Kuota/pemakaian terakhir yang terbaca dari sesi akun ini.
+  pub quota: Option<crate::quota::Quota>,
 }
 
 impl Default for Account {
@@ -46,6 +48,7 @@ impl Default for Account {
       pinned: false,
       created_ms: 0,
       last_used_ms: 0,
+      quota: None,
     }
   }
 }
@@ -56,13 +59,20 @@ pub struct Settings {
   /// Berapa banyak akun yang boleh tetap terbuka di memori sekaligus.
   pub max_warm: usize,
   pub sidebar_collapsed: bool,
+  /// Selang pembaruan kuota otomatis untuk akun yang sedang terbuka
+  /// (menit). 0 berarti hanya saat akun dibuka atau diminta manual.
+  pub quota_refresh_minutes: u32,
 }
+
+pub const QUOTA_REFRESH_CHOICES: &[u32] = &[0, 5, 10, 15, 30, 60];
+pub const DEFAULT_QUOTA_REFRESH_MINUTES: u32 = 10;
 
 impl Default for Settings {
   fn default() -> Self {
     Self {
       max_warm: DEFAULT_MAX_WARM,
       sidebar_collapsed: false,
+      quota_refresh_minutes: DEFAULT_QUOTA_REFRESH_MINUTES,
     }
   }
 }
@@ -174,6 +184,9 @@ pub fn load(path: &Path) -> StoreFile {
   }
   store.pending_delete.retain(|id| is_valid_id(id));
   store.settings.max_warm = store.settings.max_warm.clamp(1, MAX_WARM_LIMIT);
+  if !QUOTA_REFRESH_CHOICES.contains(&store.settings.quota_refresh_minutes) {
+    store.settings.quota_refresh_minutes = DEFAULT_QUOTA_REFRESH_MINUTES;
+  }
   if store
     .last_active_id
     .as_ref()

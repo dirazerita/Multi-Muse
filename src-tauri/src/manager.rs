@@ -4,13 +4,15 @@
 //! `Mutex` di sini. Semua perubahan dijalankan dari perintah async atau
 //! tugas latar, sehingga tidak ada deadlock saat membuat/memindah webview.
 
+use crate::quota::{self, ReadOutcome};
 use crate::store::{self, Account, Paths, StoreFile};
 use serde::Serialize;
+use serde_json::Value;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Webview, WebviewUrl};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Webview, WebviewUrl};
 use url::Url;
 
 pub const HOME_URL: &str = "https://muse.ai/";
@@ -37,6 +39,26 @@ const POPUP_HOST_SUFFIXES: &[&str] = &[
   "appleid.apple.com",
 ];
 
+/// Event ke panel pengelola bahwa data berubah (mis. kuota baru terbaca).
+pub const STATE_EVENT: &str = "mm://state";
+
+/// Jeda setelah webview dibuat sebelum kuota pertama dibaca.
+const QUOTA_FIRST_DELAY_MS: i64 = 6_000;
+/// Batas waktu menunggu hasil baca kuota.
+const QUOTA_TIMEOUT_MS: i64 = 45_000;
+/// Saat akun dibuka lagi, kuota dibaca ulang bila lebih tua dari ini.
+const QUOTA_STALE_ON_SWITCH_MS: i64 = 120_000;
+
+#[derive(Default)]
+struct QuotaJob {
+  /// Sedang menunggu hasil sejak waktu ini.
+  waiting_since: Option<i64>,
+  last_ms: i64,
+  force: bool,
+  not_before: i64,
+  retry_at: Option<i64>,
+}
+
 struct Inner {
   paths: Paths,
   store: StoreFile,
@@ -48,6 +70,7 @@ struct Inner {
   overlay: bool,
   label_counter: u64,
   notice: Option<String>,
+  jobs: HashMap<String, QuotaJob>,
 }
 
 pub struct AppManager {
@@ -62,6 +85,7 @@ pub struct Snapshot {
   pub accounts: Vec<Account>,
   pub active_id: Option<String>,
   pub open_ids: Vec<String>,
+  pub refreshing_ids: Vec<String>,
   pub settings: store::Settings,
   pub data_dir: String,
   pub portable: bool,
@@ -81,6 +105,7 @@ impl AppManager {
         overlay: false,
         label_counter: 0,
         notice: None,
+        jobs: HashMap::new(),
       }),
     });
     // Hapus profil yang tertunda dari sesi sebelumnya (sebelum ada webview).
@@ -116,6 +141,12 @@ impl AppManager {
       accounts,
       active_id: st.active_id.clone(),
       open_ids: st.mru.clone(),
+      refreshing_ids: st
+        .jobs
+        .iter()
+        .filter(|(id, j)| j.waiting_since.is_some() || (j.force && st.open.contains_key(*id)))
+        .map(|(id, _)| id.clone())
+        .collect(),
       settings: st.store.settings.clone(),
       data_dir: st.paths.data_dir.to_string_lossy().to_string(),
       portable: st.paths.portable,
@@ -206,6 +237,7 @@ impl AppManager {
       pinned: false,
       created_ms: now,
       last_used_ms: 0,
+      quota: None,
     };
     let id = acc.id.clone();
     let mut st = self.lock();
@@ -261,47 +293,71 @@ impl AppManager {
     Ok(())
   }
 
-  /// Tampilkan akun. Membuat webview terisolasi bila belum terbuka.
-  pub fn switch_account(self: &Arc<Self>, app: &AppHandle, id: &str) -> Result<(), String> {
-    let mut st = self.lock();
-    let acc = st
-      .store
+  /// Buat webview terisolasi untuk akun (tersembunyi dulu).
+  fn create_webview_locked(app: &AppHandle, st: &mut Inner, acc: &Account) -> Result<(), String> {
+    let profile_dir = st
+      .paths
+      .profile_dir(&acc.profile_id)
+      .ok_or("Folder profil tidak sah.")?;
+    std::fs::create_dir_all(&profile_dir).map_err(|e| format!("Gagal membuat folder profil: {e}"))?;
+    st.label_counter += 1;
+    let label = format!("acc-{}", st.label_counter);
+    let (x, y, w, h) = Self::stage_rect(app, st.store.settings.sidebar_collapsed);
+    let main = app
+      .get_window(MAIN_WINDOW)
+      .ok_or("Jendela utama tidak ditemukan.")?;
+    let builder = tauri::webview::WebviewBuilder::new(
+      label.clone(),
+      WebviewUrl::External(Url::parse(HOME_URL).expect("home url")),
+    )
+    .data_directory(profile_dir)
+    .on_new_window(|url, _features| {
+      if is_popup_allowed(&url) {
+        tauri::webview::NewWindowResponse::Allow
+      } else {
+        open_in_system_browser(&url);
+        tauri::webview::NewWindowResponse::Deny
+      }
+    });
+    let wv = main
+      .add_child(builder, LogicalPosition::new(x, y), LogicalSize::new(w, h))
+      .map_err(|e| format!("Gagal membuka akun: {e}"))?;
+    let _ = wv.hide();
+    st.open.insert(acc.id.clone(), label);
+    let now = store::now_ms();
+    st.jobs.insert(
+      acc.id.clone(),
+      QuotaJob {
+        force: true,
+        not_before: now + QUOTA_FIRST_DELAY_MS,
+        ..Default::default()
+      },
+    );
+    Ok(())
+  }
+
+  fn find_account(st: &Inner, id: &str) -> Result<Account, String> {
+    st.store
       .accounts
       .iter()
       .find(|a| a.id == id)
       .cloned()
-      .ok_or("Akun tidak ditemukan.")?;
+      .ok_or_else(|| "Akun tidak ditemukan.".to_string())
+  }
 
+  /// Tampilkan akun. Membuat webview terisolasi bila belum terbuka.
+  pub fn switch_account(self: &Arc<Self>, app: &AppHandle, id: &str) -> Result<(), String> {
+    let mut st = self.lock();
+    let acc = Self::find_account(&st, id)?;
     if !st.open.contains_key(id) {
-      let profile_dir = st
-        .paths
-        .profile_dir(&acc.profile_id)
-        .ok_or("Folder profil tidak sah.")?;
-      std::fs::create_dir_all(&profile_dir).map_err(|e| format!("Gagal membuat folder profil: {e}"))?;
-      st.label_counter += 1;
-      let label = format!("acc-{}", st.label_counter);
-      let (x, y, w, h) = Self::stage_rect(app, st.store.settings.sidebar_collapsed);
-      let main = app
-        .get_window(MAIN_WINDOW)
-        .ok_or("Jendela utama tidak ditemukan.")?;
-      let builder = tauri::webview::WebviewBuilder::new(
-        label.clone(),
-        WebviewUrl::External(Url::parse(HOME_URL).expect("home url")),
-      )
-      .data_directory(profile_dir)
-      .on_new_window(|url, _features| {
-        if is_popup_allowed(&url) {
-          tauri::webview::NewWindowResponse::Allow
-        } else {
-          open_in_system_browser(&url);
-          tauri::webview::NewWindowResponse::Deny
+      Self::create_webview_locked(app, &mut st, &acc)?;
+    } else {
+      let now = store::now_ms();
+      if let Some(job) = st.jobs.get_mut(id) {
+        if job.waiting_since.is_none() && now - job.last_ms > QUOTA_STALE_ON_SWITCH_MS {
+          job.force = true;
         }
-      });
-      let wv = main
-        .add_child(builder, LogicalPosition::new(x, y), LogicalSize::new(w, h))
-        .map_err(|e| format!("Gagal membuka akun: {e}"))?;
-      let _ = wv.hide();
-      st.open.insert(id.to_string(), label);
+      }
     }
 
     st.mru.retain(|x| x != id);
@@ -321,15 +377,175 @@ impl AppManager {
     Ok(())
   }
 
+  /// Minta pembaruan kuota. Tanpa id: semua akun yang sedang terbuka.
+  /// Dengan id untuk akun yang tertutup: akun dimuat di latar (tidak
+  /// ditampilkan) supaya kuotanya bisa dibaca.
+  pub fn refresh_quota(&self, app: &AppHandle, id: Option<&str>) -> Result<(), String> {
+    let mut st = self.lock();
+    match id {
+      None => {
+        for job in st.jobs.values_mut() {
+          if job.waiting_since.is_none() {
+            job.force = true;
+            job.retry_at = None;
+          }
+        }
+      }
+      Some(id) => {
+        let acc = Self::find_account(&st, id)?;
+        if !st.open.contains_key(id) {
+          Self::create_webview_locked(app, &mut st, &acc)?;
+          let pos = st.mru.len().min(1);
+          st.mru.insert(pos, id.to_string());
+          Self::evict_except_locked(app, &mut st, Some(id));
+          Self::apply_layout_locked(app, &st);
+        } else if let Some(job) = st.jobs.get_mut(id) {
+          if job.waiting_since.is_none() {
+            job.force = true;
+            job.retry_at = None;
+          }
+        }
+      }
+    }
+    Ok(())
+  }
+
+  /// Satu putaran pembaruan kuota. Dipanggil berkala dari tugas latar.
+  pub async fn quota_tick(&self, app: &AppHandle) {
+    let now = store::now_ms();
+    let mut triggers: Vec<String> = Vec::new();
+    let mut reads: Vec<(String, String, i64)> = Vec::new();
+    let mut changed = false;
+    {
+      let mut st = self.lock();
+      let minutes = st.store.settings.quota_refresh_minutes;
+      let interval = if minutes == 0 { i64::MAX } else { minutes as i64 * 60_000 };
+      let open: Vec<(String, String)> = st.open.iter().map(|(a, l)| (a.clone(), l.clone())).collect();
+      for (acc_id, label) in open {
+        let job = st.jobs.entry(acc_id.clone()).or_default();
+        if let Some(since) = job.waiting_since {
+          if now - since > QUOTA_TIMEOUT_MS {
+            job.waiting_since = None;
+            job.last_ms = now;
+            job.retry_at = Some(now + 15_000);
+            changed = true;
+          } else if now - since >= 2_500 {
+            reads.push((acc_id, label, since));
+          }
+          continue;
+        }
+        if now < job.not_before {
+          continue;
+        }
+        let due = job.force
+          || job.retry_at.is_some_and(|r| now >= r)
+          || (interval != i64::MAX && now.saturating_sub(job.last_ms) >= interval);
+        if due {
+          job.force = false;
+          job.retry_at = None;
+          job.waiting_since = Some(now);
+          triggers.push(label);
+          changed = true;
+        }
+      }
+    }
+
+    for label in &triggers {
+      if let Some(wv) = app.get_webview(label) {
+        let _ = wv.eval(quota::TRIGGER_JS);
+      }
+    }
+
+    for (acc_id, label, since) in reads {
+      let Some(wv) = app.get_webview(&label) else { continue };
+      let Some(raw) = eval_json(&wv, quota::READ_JS).await else { continue };
+      let outcome = quota::parse_read(&raw, since, store::now_ms());
+      let mut st = self.lock();
+      if !st.open.contains_key(&acc_id) {
+        continue;
+      }
+      let now = store::now_ms();
+      let finish = |st: &mut Inner, retry: Option<i64>| {
+        if let Some(job) = st.jobs.get_mut(&acc_id) {
+          job.waiting_since = None;
+          job.last_ms = now;
+          job.retry_at = retry;
+        }
+      };
+      match outcome {
+        ReadOutcome::Pending => continue,
+        ReadOutcome::NotReady => {
+          if let Some(job) = st.jobs.get_mut(&acc_id) {
+            job.waiting_since = None;
+            job.not_before = now + 4_000;
+            job.force = true;
+          }
+        }
+        ReadOutcome::Ok(q) => {
+          finish(&mut st, None);
+          if let Some(a) = st.store.accounts.iter_mut().find(|a| a.id == acc_id) {
+            a.quota = Some(q);
+          }
+          Self::save_locked(&mut st);
+        }
+        ReadOutcome::Login => {
+          // Coba lagi lebih cepat: pengguna mungkin sedang login.
+          finish(&mut st, Some(now + 60_000));
+          if let Some(a) = st.store.accounts.iter_mut().find(|a| a.id == acc_id) {
+            let mut q = a.quota.clone().unwrap_or_default();
+            q.status = "login".into();
+            q.message.clear();
+            q.checked_ms = now;
+            a.quota = Some(q);
+          }
+          Self::save_locked(&mut st);
+        }
+        ReadOutcome::Error(msg) => {
+          finish(&mut st, Some(now + 120_000));
+          if let Some(a) = st.store.accounts.iter_mut().find(|a| a.id == acc_id) {
+            let mut q = a.quota.clone().unwrap_or_default();
+            q.status = "error".into();
+            q.message = msg;
+            q.checked_ms = now;
+            a.quota = Some(q);
+          }
+          Self::save_locked(&mut st);
+        }
+      }
+      changed = true;
+    }
+
+    if changed {
+      let _ = app.emit_to(MANAGER_WEBVIEW, STATE_EVENT, ());
+    }
+  }
+
+  pub fn set_quota_interval(&self, minutes: u32) {
+    let mut st = self.lock();
+    st.store.settings.quota_refresh_minutes = if store::QUOTA_REFRESH_CHOICES.contains(&minutes) {
+      minutes
+    } else {
+      store::DEFAULT_QUOTA_REFRESH_MINUTES
+    };
+    Self::save_locked(&mut st);
+  }
+
   /// Tutup akun yang paling lama tidak dipakai bila melebihi batas memori.
   fn evict_locked(app: &AppHandle, st: &mut Inner) {
+    Self::evict_except_locked(app, st, None);
+  }
+
+  /// Seperti `evict_locked`, tetapi `keep` (akun yang sedang dimuat di
+  /// latar untuk membaca kuota) tidak ikut ditutup.
+  fn evict_except_locked(app: &AppHandle, st: &mut Inner, keep: Option<&str>) {
     let max = st.store.settings.max_warm.clamp(1, store::MAX_WARM_LIMIT);
-    while st.mru.len() > max {
+    let limit = if keep.is_some() { max + 1 } else { max };
+    while st.mru.len() > limit {
       let Some(victim) = st
         .mru
         .iter()
         .rev()
-        .find(|id| st.active_id.as_deref() != Some(id.as_str()))
+        .find(|id| st.active_id.as_deref() != Some(id.as_str()) && keep != Some(id.as_str()))
         .cloned()
       else {
         break;
@@ -345,6 +561,7 @@ impl AppManager {
       }
     }
     st.mru.retain(|x| x != id);
+    st.jobs.remove(id);
     if st.active_id.as_deref() == Some(id) {
       st.active_id = None;
     }
@@ -369,6 +586,7 @@ impl AppManager {
           .iter_mut()
           .find(|a| a.id == id)
           .ok_or("Akun tidak ditemukan.")?;
+        acc.quota = None;
         std::mem::replace(&mut acc.profile_id, store::new_id())
       };
       st.store.pending_delete.push(old);
@@ -507,6 +725,28 @@ impl AppManager {
       let _ = dir;
     }
     Ok(())
+  }
+}
+
+/// Jalankan skrip di halaman dan ambil hasilnya sebagai JSON. Callback
+/// dari WebView2 berjalan di thread utama, jadi di sana hanya mengirim
+/// lewat kanal tanpa mengunci apa pun.
+async fn eval_json(wv: &Webview, js: &str) -> Option<Value> {
+  let (tx, rx) = tokio::sync::oneshot::channel::<String>();
+  let slot = Arc::new(Mutex::new(Some(tx)));
+  let slot_cb = Arc::clone(&slot);
+  wv.eval_with_callback(js, move |raw| {
+    if let Some(sender) = slot_cb.lock().ok().and_then(|mut g| g.take()) {
+      let _ = sender.send(raw);
+    }
+  })
+  .ok()?;
+  let raw = tokio::time::timeout(Duration::from_secs(5), rx).await.ok()?.ok()?;
+  // ExecuteScript mengembalikan JSON dari nilai; nilai kita sendiri string JSON.
+  let first: Value = serde_json::from_str(&raw).ok()?;
+  match first {
+    Value::String(inner) => serde_json::from_str(&inner).ok(),
+    other => Some(other),
   }
 }
 

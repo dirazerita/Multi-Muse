@@ -24,6 +24,130 @@ function initials(label) {
   return s.toUpperCase();
 }
 
+// --------------------------------------------------------------- kuota
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+const DAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+
+function fmtDate(ms) {
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}
+
+function fmtAgo(ms) {
+  if (!ms) return "";
+  const diff = Math.max(0, Date.now() - ms);
+  const m = Math.floor(diff / 60000);
+  if (m < 1) return "baru saja";
+  if (m < 60) return `${m} mnt lalu`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} jam lalu`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? "kemarin" : `${d} hari lalu`;
+}
+
+function level(pct, depleted) {
+  if (depleted || pct >= 85) return "bad";
+  if (pct >= 60) return "warn";
+  return "";
+}
+
+// "0% used (1B tokens left)" → "1B tersisa"; teks lain dibiarkan apa adanya.
+function extraText(q) {
+  const v = q.extraValue || "";
+  const m = v.match(/\(([^)]*?)\s*tokens?\s*left\)/i);
+  if (m) return `${m[1]} tersisa`;
+  return v;
+}
+
+function hasNumbers(q) {
+  return !!q && (q.updatedMs > 0) && (q.planUsedPercent != null || q.unlimited || !!q.planValue);
+}
+
+function planBar(q, extraClass = "") {
+  if (q.unlimited) return `<div class="q-bar ${extraClass}"><i style="width:100%"></i></div>`;
+  if (q.planUsedPercent == null) return `<div class="q-bar unknown ${extraClass}"><i></i></div>`;
+  const pct = q.planUsedPercent;
+  return `<div class="q-bar ${level(pct, q.depleted)} ${extraClass}"><i style="width:${pct}%"></i></div>`;
+}
+
+function planValue(q) {
+  if (q.unlimited) return { text: "Tanpa batas", cls: "" };
+  if (q.planUsedPercent == null) return { text: q.planValue || "?", cls: "" };
+  const pct = q.planUsedPercent;
+  return { text: q.depleted ? "Habis" : `${pct}%`, cls: level(pct, q.depleted) };
+}
+
+function resetText(q) {
+  if (q.resetsAtMs) return `Reset ${fmtDate(q.resetsAtMs)}`;
+  return q.planSubtext || "";
+}
+
+function quotaHtml(a) {
+  const q = a.quota;
+  const live = state.openIds.includes(a.id);
+  const busy = (state.refreshingIds || []).includes(a.id);
+  const btn = `<button class="q-refresh ${busy ? "spin" : ""}" data-refresh="${esc(a.id)}" title="${live ? "Baca ulang kuota akun ini" : "Muat akun ini di latar untuk membaca kuotanya"}">⟳</button>`;
+
+  if (!hasNumbers(q)) {
+    let msg, cls = "";
+    if (busy) msg = "Membaca kuota…";
+    else if (q && q.status === "login") { msg = "Belum login. Buka akun ini untuk masuk."; cls = "login"; }
+    else if (q && q.status === "error") { msg = "Kuota belum terbaca."; cls = "err"; }
+    else msg = live ? "Menunggu halaman Muse siap…" : "Kuota belum diketahui.";
+    const title = q && q.status === "error" && q.message ? ` title="${esc(q.message)}"` : "";
+    return `<div class="quota"><div class="q-line"><span class="q-msg ${cls}"${title}>${esc(msg)}</span><span style="flex:1"></span>${btn}</div></div>`;
+  }
+
+  const v = planValue(q);
+  const sub = [];
+  const reset = resetText(q);
+  if (reset) sub.push(esc(reset));
+  if (q.status === "login") sub.push('<span class="q-msg login">perlu login ulang</span>');
+  else if (q.status === "error") sub.push(`<span class="q-msg err" title="${esc(q.message || "")}">gagal diperbarui</span>`);
+  else if (busy) sub.push("memperbarui…");
+  else sub.push(esc(fmtAgo(q.updatedMs)));
+
+  let extra = "";
+  if (q.extraLabel || q.extraValue) {
+    const ep = q.extraUsedPercent;
+    const et = extraText(q);
+    extra = `<div class="q-row">
+      <div class="q-line"><span class="q-name" title="${esc(q.extraLabel)}${q.extraSubtext ? " · " + esc(q.extraSubtext) : ""}">${esc(q.extraLabel || "Token tambahan")}</span>
+        <span class="q-val ${ep != null ? level(ep, false) : ""}">${esc(ep != null ? ep + "%" : "")}</span></div>
+      ${ep != null ? `<div class="q-bar thin ${level(ep, false)}"><i style="width:${ep}%"></i></div>` : ""}
+      ${et ? `<div class="q-sub">${esc(et)}${q.extraSubtext ? `<span class="sep">·</span>${esc(q.extraSubtext)}` : ""}</div>` : ""}
+    </div>`;
+  }
+
+  return `<div class="quota">
+    <div class="q-row">
+      <div class="q-line"><span class="q-name" title="${esc(q.planValue || "")}">${esc(q.planLabel || "Paket")}</span>
+        <span class="q-val ${v.cls}">${esc(v.text)}</span>${btn}</div>
+      ${planBar(q)}
+      <div class="q-sub">${sub.join('<span class="sep">·</span>')}</div>
+    </div>
+    ${extra}
+  </div>`;
+}
+
+function miniBar(a) {
+  const q = a.quota;
+  if (!hasNumbers(q) || q.planUsedPercent == null) return "";
+  return `<span class="mini-q ${level(q.planUsedPercent, q.depleted)}"><i style="width:${q.planUsedPercent}%"></i></span>`;
+}
+
+function renderCurrentQuota(active) {
+  const el = $("current-quota");
+  const q = active && active.quota;
+  if (!active || !hasNumbers(q)) { el.classList.add("hidden"); return; }
+  const v = planValue(q);
+  const reset = resetText(q);
+  el.innerHTML = `${planBar(q)}<span class="cq-text"><b class="q-val ${v.cls}">${esc(v.text)}</b> ${esc(q.planLabel || "")}${reset ? " · " + esc(reset) : ""}</span>`;
+  el.title = `${q.planLabel || ""} ${q.planValue || ""}${q.extraValue ? "\n" + (q.extraLabel || "") + " " + q.extraValue : ""}\nDiperbarui ${fmtAgo(q.updatedMs)}`;
+  el.classList.remove("hidden");
+}
+
 // --------------------------------------------------------------- toast
 let toastTimer = null;
 function toast(msg, isError = false) {
@@ -88,9 +212,11 @@ function render() {
         return `
         <div class="acc ${active ? "active" : ""}" data-id="${esc(a.id)}" title="${esc(a.label)}${a.note ? " — " + esc(a.note) : ""}">
           <div class="avatar" style="background:${esc(a.color)}">${esc(initials(a.label))}${num}${live ? '<span class="live" title="Sedang terbuka"></span>' : ""}</div>
+          ${miniBar(a)}
           <div class="acc-text">
             <div class="acc-label">${esc(a.label)}${a.pinned ? '<span class="acc-pin" title="Disematkan">★</span>' : ""}</div>
-            <div class="acc-note">${esc(a.note || (live ? "Terbuka" : "Klik untuk membuka"))}</div>
+            ${a.note ? `<div class="acc-note">${esc(a.note)}</div>` : ""}
+            ${quotaHtml(a)}
           </div>
           <button class="acc-more" data-more="${esc(a.id)}" title="Pilihan">⋯</button>
         </div>`;
@@ -102,6 +228,8 @@ function render() {
   $("current-name").textContent = active ? active.label : "Belum ada akun dibuka";
   $("current-note").textContent = active ? active.note || "muse.ai" : "Pilih akun di panel kiri";
   $("current-dot").style.background = active ? active.color : "";
+  renderCurrentQuota(active);
+  $("btn-refresh-all").classList.toggle("busy", (state.refreshingIds || []).length > 0);
   document.querySelectorAll("#nav button").forEach((b) => (b.disabled = !active));
 
   $("welcome").classList.toggle("hidden", !!active);
@@ -123,6 +251,7 @@ function openMenu(id, anchor) {
   const m = $("menu");
   m.innerHTML = `
     <button data-act="open">Buka</button>
+    <button data-act="quota">Segarkan kuota</button>
     <button data-act="edit">Ubah nama &amp; catatan</button>
     <button data-act="pin">${acc.pinned ? "Lepas sematan" : "Sematkan di atas"}</button>
     <button data-act="up">Pindah ke atas</button>
@@ -150,6 +279,7 @@ async function menuAction(act, id) {
   if (!acc) return;
   switch (act) {
     case "open": return call("switch_account", { id });
+    case "quota": return refreshQuota(id);
     case "edit": return showAccountDialog(acc);
     case "pin":
       return call("update_account", { id, label: acc.label, note: acc.note, color: acc.color, pinned: !acc.pinned });
@@ -263,6 +393,12 @@ function showSettings() {
      <div class="field"><label for="f-warm">Jumlah akun yang tetap terbuka di memori (1–8)</label>
        <input type="number" id="f-warm" min="1" max="8" value="${esc(s.maxWarm)}" />
        <div class="small">Akun yang tetap terbuka bisa dibuka lagi lebih cepat, tapi memakai lebih banyak RAM. Akun yang paling lama tidak dipakai ditutup otomatis (login-nya tetap tersimpan).</div></div>
+     <div class="field"><label for="f-qint">Perbarui kuota otomatis (akun yang sedang terbuka)</label>
+       <select id="f-qint" class="select">
+         ${[[0, "Mati (hanya saat dibuka atau diklik ⟳)"], [5, "Tiap 5 menit"], [10, "Tiap 10 menit"], [15, "Tiap 15 menit"], [30, "Tiap 30 menit"], [60, "Tiap 1 jam"]]
+           .map(([v, t]) => `<option value="${v}" ${s.quotaRefreshMinutes === v ? "selected" : ""}>${t}</option>`).join("")}
+       </select>
+       <div class="small">Kuota dibaca dari halaman muse.ai milik tiap akun di komputer ini. Akun yang tertutup menampilkan angka terakhir yang tersimpan.</div></div>
      <div class="field"><label>Folder data ${state.portable ? "(mode portable)" : ""}</label>
        <div class="path">${esc(state.dataDir)}</div>
        <div class="small">Berisi daftar akun dan data login tiap akun. ${state.portable ? "Mode portable: semua data ikut di folder aplikasi." : "Hapus folder ini bila ingin menghapus semua data Multi-Muse."}</div></div>
@@ -276,8 +412,10 @@ function showSettings() {
       m.querySelector("#m-folder").onclick = () => invoke("open_data_dir").catch((e) => toast(String(e), true));
       m.querySelector("#m-save").onclick = async () => {
         const v = Math.max(1, Math.min(8, parseInt(m.querySelector("#f-warm").value, 10) || 3));
+        const qi = parseInt(m.querySelector("#f-qint").value, 10);
         closeModal();
         await call("set_max_warm", { maxWarm: v }).catch(() => {});
+        await call("set_quota_interval", { minutes: Number.isFinite(qi) ? qi : 10 }).catch(() => {});
         toast("Pengaturan disimpan");
       };
     }
@@ -311,7 +449,15 @@ function bind() {
 
   $("search").addEventListener("input", (e) => { filter = e.target.value; render(); });
 
+  $("btn-refresh-all").onclick = () => refreshQuota(null);
+
   $("account-list").addEventListener("click", (e) => {
+    const rf = e.target.closest("[data-refresh]");
+    if (rf) {
+      e.stopPropagation();
+      refreshQuota(rf.dataset.refresh);
+      return;
+    }
     const more = e.target.closest("[data-more]");
     if (more) {
       e.stopPropagation();
@@ -380,6 +526,14 @@ function bind() {
   });
 }
 
+async function refreshQuota(id) {
+  if (!id && state && state.openIds.length === 0) {
+    toast("Belum ada akun yang terbuka. Klik ⟳ di akun tertentu untuk membaca kuotanya.");
+    return;
+  }
+  await call("refresh_quota", { id }).catch(() => {});
+}
+
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -395,6 +549,12 @@ async function copyText(text) {
 
 window.addEventListener("DOMContentLoaded", async () => {
   bind();
+  // Aplikasi memberi tahu saat kuota baru terbaca.
+  try {
+    await window.__TAURI__.event.listen("mm://state", () => call("get_state").catch(() => {}));
+  } catch (_) { /* abaikan */ }
+  // Perbarui tulisan "x mnt lalu".
+  setInterval(() => { if (state && $("menu").classList.contains("hidden")) render(); }, 30000);
   await call("get_state").catch(() => {});
   // Ambil ulang sekali setelah akun terakhir dibuka otomatis saat start.
   setTimeout(() => call("get_state").catch(() => {}), 1200);

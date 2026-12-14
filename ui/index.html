@@ -25,6 +25,11 @@
         <input id="search" class="search" type="search" placeholder="Cari akun…" autocomplete="off" />
       </div>
 
+      <div class="list-head">
+        <span class="list-title">Akun &amp; kuota</span>
+        <button class="link-btn" id="btn-refresh-all" title="Baca ulang kuota semua akun yang sedang terbuka">⟳ Segarkan kuota</button>
+      </div>
+
       <div class="account-list" id="account-list"></div>
 
       <div class="sidebar-footer">
@@ -47,6 +52,7 @@
           <div class="current-name" id="current-name">Belum ada akun dibuka</div>
           <div class="current-note" id="current-note"></div>
         </div>
+        <div class="current-quota hidden" id="current-quota"></div>
       </div>
       <div class="nav" id="nav">
         <button class="icon-btn" data-nav="back" title="Kembali">←</button>

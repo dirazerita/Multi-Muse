@@ -25,6 +25,7 @@ Aplikasi ini adalah implementasi Rust tersendiri yang terinspirasi dari proyek o
 
 - **Banyak akun, sesi terpisah**: tiap akun punya folder profil WebView2 sendiri.
 - **Login resmi**: halaman muse.ai asli terbuka di dalam aplikasi; pop-up login Meta/Facebook/Instagram/Google/Apple tetap jalan di sesi akun yang sama.
+- **Kuota terlihat langsung**: di bawah nama tiap akun ada bar pemakaian paket (persen dan tanggal reset) serta token tambahan, jadi kuota kelihatan tanpa membuka menu Muse. Akun yang aktif juga ditampilkan di bilah atas. Kuota dibaca dari halaman muse.ai milik akun itu sendiri, di komputer ini, lalu diperbarui berkala (bawaan tiap 10 menit, bisa diatur) atau lewat tombol **⟳**. Akun yang tertutup menampilkan angka terakhir beserta kapan terakhir dibaca.
 - **Ganti akun cepat**: klik di panel kiri, atau **Ctrl+1 … Ctrl+9**.
 - **Rapi**: nama, catatan, warna, sematkan di atas, ubah urutan, pencarian (**Ctrl+F**).
 - **Navigasi**: kembali, maju, muat ulang, beranda Muse, salin tautan, buka di browser.
@@ -63,7 +64,10 @@ Kebutuhan: Windows 10/11 64-bit dengan Microsoft Edge WebView2 Runtime (sudah ad
 1. Klik **Tambah Akun**, isi nama (misalnya "Kerja") dan catatan bila perlu.
 2. Halaman muse.ai terbuka di kanan. Login seperti biasa.
 3. Tambah akun lain dengan cara yang sama. Ganti akun lewat panel kiri atau Ctrl+angka.
-4. Menu **⋯** di tiap akun: ubah, sematkan, pindah urutan, tutup tampilan, keluar akun, hapus.
+4. Menu **⋯** di tiap akun: segarkan kuota, ubah, sematkan, pindah urutan, tutup tampilan, keluar akun, hapus.
+5. Kuota tiap akun muncul di bawah namanya setelah akun dibuka dan login. Klik **⟳** di samping persen untuk membaca ulang; untuk akun yang tertutup, tombol itu memuat akun di latar tanpa memindahkan tampilan. **⟳ Segarkan kuota** di atas daftar membaca ulang semua akun yang sedang terbuka. Interval otomatis diatur di **⚙ Pengaturan**.
+
+> Cara membaca kuota mengikuti pendekatan muse-switcher (memanggil data langganan yang sama dengan panel Usage di muse.ai). Bila Muse mengubah situsnya, kuota bisa tampil "belum terbaca" sampai aplikasi diperbarui; fitur lain tetap jalan. Multi-Muse tidak pernah berpindah akun secara otomatis berdasarkan kuota.
 
 ## Build dari source
 
