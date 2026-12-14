@@ -5,6 +5,13 @@ design of **muse-switcher** (https://github.com/lucaisgrowing/muse-switcher),
 which is distributed under the MIT License. Its copyright and permission notice
 are reproduced below as that license requires.
 
+Some feature ideas (split view, groups, hibernation, PIN lock, text cards,
+prompt broadcast, mini window, backup) were inspired by **MuseDesk**
+(https://github.com/Uki1206/muse-desk). No MuseDesk source code or assets are
+included in Multi-Muse; all code was written independently.
+
+The Android app uses AndroidX and Jetpack Compose libraries (Apache License 2.0).
+
 ---
 
 MIT License

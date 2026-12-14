@@ -5,45 +5,66 @@
 <h1 align="center">Multi-Muse</h1>
 
 <p align="center">
-  Pengelola banyak akun <strong>Meta Muse (muse.ai)</strong> untuk Windows, ditulis dengan <strong>Rust</strong>.<br />
+  Pengelola banyak akun <strong>Meta Muse (muse.ai)</strong> dan situs AI lain untuk <strong>Windows</strong> (Rust), <strong>Android</strong> (Kotlin + Jetpack Compose) dan <strong>web</strong> (hosting sendiri).<br />
   <strong>Dibuat Oleh Harindra Darmawan · By Vibetool.Id</strong>
 </p>
 
 <p align="center">
-  <a href="https://github.com/dirazerita/Multi-Muse/releases/latest">⬇️ Unduh MSI &amp; Portable (Releases)</a>
+  <a href="https://github.com/dirazerita/Multi-Muse/releases/latest">⬇️ Unduh MSI, Portable, APK Android &amp; Web (Releases)</a>
 </p>
 
 ---
 
 ## Apa ini?
 
-Multi-Muse adalah aplikasi desktop Windows yang ringan untuk memakai banyak akun Meta Muse dalam satu jendela. Setiap akun memakai **profil WebView2 yang terpisah**, jadi cookie, localStorage dan IndexedDB tiap akun tidak tercampur. Login dilakukan langsung di **halaman resmi muse.ai**, dan semua data **hanya disimpan di komputer kamu**.
+Multi-Muse membantu memakai banyak akun Meta Muse (dan ChatGPT, Gemini, Claude, Grok, Perplexity, DeepSeek, Qwen dan lainnya) tanpa logout-login berulang. Di Windows dan Android, setiap akun memakai **sesi browser terpisah**, jadi cookie dan penyimpanan tiap akun tidak tercampur. Login dilakukan di **halaman resmi** situsnya, dan semua data **hanya disimpan di perangkat kamu**.
 
-Aplikasi ini adalah implementasi Rust tersendiri yang terinspirasi dari proyek open source [muse-switcher](https://github.com/lucaisgrowing/muse-switcher) (lisensi MIT).
+Multi-Muse adalah implementasi tersendiri yang terinspirasi dari [muse-switcher](https://github.com/lucaisgrowing/muse-switcher) (lisensi MIT) dan ide-ide [MuseDesk](https://github.com/Uki1206/muse-desk). Tidak ada kode MuseDesk yang disalin.
 
-## Fitur
+| Versi | Folder | Isi |
+| --- | --- | --- |
+| Windows | `src-tauri/`, `ui/` | Aplikasi Rust (Tauri 2 + WebView2), MSI dan portable |
+| Android | `android/` | Proyek Android Studio (Kotlin + Jetpack Compose) |
+| Web | `web/` | Dasbor statis + sinkron PHP opsional untuk hosting sendiri |
+| Bersama | `shared/` | Skrip pembaca kuota Muse yang dipakai Windows dan Android |
+
+## Fitur versi Windows
 
 - **Banyak akun, sesi terpisah**: tiap akun punya folder profil WebView2 sendiri.
-- **Login resmi**: halaman muse.ai asli terbuka di dalam aplikasi; pop-up login Meta/Facebook/Instagram/Google/Apple tetap jalan di sesi akun yang sama.
-- **Kuota terlihat langsung**: di bawah nama tiap akun ada bar pemakaian paket (persen dan tanggal reset) serta token tambahan, jadi kuota kelihatan tanpa membuka menu Muse. Akun yang aktif juga ditampilkan di bilah atas. Kuota dibaca dari halaman muse.ai milik akun itu sendiri, di komputer ini, lalu diperbarui berkala (bawaan tiap 10 menit, bisa diatur) atau lewat tombol **⟳**. Akun yang tertutup menampilkan angka terakhir beserta kapan terakhir dibaca.
-- **Ganti akun cepat**: klik di panel kiri, atau **Ctrl+1 … Ctrl+9**.
-- **Rapi**: nama, catatan, warna, sematkan di atas, ubah urutan, pencarian (**Ctrl+F**).
-- **Navigasi**: kembali, maju, muat ulang, beranda Muse, salin tautan, buka di browser.
-- **Hemat RAM**: atur berapa akun yang tetap terbuka di memori (1–8, bawaan 3); akun yang lama tidak dipakai ditutup otomatis tanpa logout.
-- **Keluar akun** (hapus data login akun itu saja) dan **hapus akun**.
-- **Panel bisa diciutkan** (**Ctrl+B**), tambah akun (**Ctrl+N**).
-- **Mode portable**: semua data ikut di folder aplikasi.
-- **Privasi**: tidak ada server, telemetri, atau sinkronisasi. Halaman muse.ai tidak punya akses ke perintah aplikasi.
+- **Situs AI lain**: saat menambah akun, pilih Muse, ChatGPT, Gemini, Claude, Grok, Perplexity, Copilot, DeepSeek, Qwen, Kimi, Manus, Genspark, Poe, Meta AI, atau alamat https lain.
+- **Kuota Muse terlihat langsung** di bawah nama akun (persen paket, waktu reset, token tambahan) dan di bilah atas, diperbarui berkala atau lewat **⟳**.
+- **Layar bagi**: dua akun berdampingan, lebar bisa diseret, kiri/kanan bisa ditukar (**Ctrl+\\**).
+- **Grup akun**: saring daftar per grup, dan tidurkan satu grup sekaligus untuk menghemat memori.
+- **Tidurkan otomatis** akun yang tidak dipakai setelah 15/30/60/120 menit (login tetap tersimpan).
+- **Kartu teks**: simpan teks yang sering dipakai dan sisipkan ke kolom chat akun aktif.
+- **Kirim teks ke beberapa akun**: isi teks yang sama ke kolom chat beberapa akun sekaligus. Bawaannya hanya mengisi; kirim otomatis harus dicentang sendiri.
+- **Kunci PIN** (**Ctrl+L**): menyembunyikan semua akun sampai PIN dimasukkan.
+- **Mode mini** (**Ctrl+M**): jendela kecil yang selalu di atas.
+- **Palet perintah** (**Ctrl+K**), **Ctrl+Tab** untuk akun berikutnya, **Ctrl+1 … Ctrl+9**, **Ctrl+Shift+B** untuk kirim teks.
+- **Cadangan**: simpan dan pulihkan daftar akun, grup, catatan dan kartu (tanpa data login), bisa dibuka juga di versi Android dan web.
+- **Tema terang/gelap**, navigasi (kembali, maju, muat ulang, halaman awal, salin tautan, buka di browser), hemat RAM, mode portable.
+- **Privasi**: tidak ada server, telemetri, atau sinkronisasi. Halaman situs tidak punya akses ke perintah aplikasi.
 
-Pintasan keyboard berlaku saat fokus ada di panel Multi-Muse (bukan di dalam halaman muse.ai).
+Pintasan keyboard berlaku saat fokus ada di panel Multi-Muse (bukan di dalam halaman situs).
+
+## Fitur versi Android
+
+- Proyek Gradle standar di folder `android/`: buka folder itu lewat **Android Studio → Open**, tunggu sinkron Gradle, lalu **Run**.
+- Banyak akun dengan **profil WebView terpisah** per akun (fitur Multi-Profile dari AndroidX WebKit). Bila WebView perangkat belum mendukungnya, aplikasi memberi tahu dan semua akun memakai satu sesi; perbarui "Android System WebView" di Play Store untuk mengaktifkannya.
+- Kuota Muse dibaca dengan skrip yang sama dengan versi Windows dan tampil di daftar akun serta bilah atas.
+- Situs AI lain, grup, warna, catatan, sematkan, kartu teks (salin), hapus data login per akun, unggah file di halaman, cadangan dengan format yang sama.
+- APK debug untuk dicoba langsung ada di Releases. Android akan meminta izin "instal dari sumber tidak dikenal".
+
+## Versi web
+
+Dasbor untuk hosting sendiri: daftar akun, catatan, grup, kuota yang dicatat manual dengan hitung mundur reset, tautan cepat, kartu teks, cadangan, dan sinkron PHP opsional. Situs AI dibuka di tab baru karena tidak bisa ditampilkan di dalam halaman lain, dan versi web tidak bisa memisahkan sesi login. Panduan pasang ada di [`web/BACA-SAYA.md`](web/BACA-SAYA.md).
 
 ### Yang sengaja tidak disertakan
 
-Beberapa fitur di muse-switcher tidak dibuat di sini karena berisiko terhadap akun:
-
-- **Rotasi akun otomatis saat kuota habis**: aturan integritas akun Meta menyasar akun yang dijalankan otomatis dan dipakai untuk mengakali batas layanan, jadi ini fitur yang paling mungkin membuat akun diblokir.
-- **Persetujuan alat otomatis** dan **agen CLI**.
-- Proxy dan zona waktu per akun, impor cookie, relay ke ponsel, dan sinkronisasi cloud.
+- **Rotasi akun otomatis saat kuota habis** dan **percakapan otomatis antar-akun**: aturan integritas akun Meta menyasar akun yang dijalankan otomatis untuk mengakali batas layanan.
+- **Persetujuan alat/agen otomatis** dan **agen CLI**.
+- **Mengganti identitas browser** agar login Google lolos di aplikasi: itu mengakali pemeriksaan keamanan Google. Pakai cara login lain yang ditawarkan situs.
+- **Proxy per akun**, **impor cookie dari browser**, **proxy sesi Muse di server** (seperti muse2api), sinkron cloud pihak ketiga (WebDAV), relay ke ponsel, dan pembaruan otomatis.
 
 ## Unduh dan pasang
 
@@ -53,6 +74,8 @@ Buka halaman [Releases](https://github.com/dirazerita/Multi-Muse/releases/latest
 | --- | --- |
 | `Multi-Muse-<versi>-Windows-x64.msi` | Installer Windows biasa. Data disimpan di `%LOCALAPPDATA%\MultiMuse`. |
 | `Multi-Muse-<versi>-Windows-x64-Portable.zip` | Tanpa instal. Ekstrak, jalankan `Multi-Muse.exe`. Data disimpan di `MultiMuseData` di samping exe. |
+| `Multi-Muse-<versi>-Android-debug.apk` | APK Android (debug) untuk dicoba langsung. Android 8.0 ke atas. |
+| `Multi-Muse-<versi>-Web.zip` | Versi web untuk diunggah ke hosting. Lihat `BACA-SAYA.md` di dalamnya. |
 | `SHA256SUMS.txt` | Checksum file. |
 
 Kebutuhan: Windows 10/11 64-bit dengan Microsoft Edge WebView2 Runtime (sudah ada di hampir semua Windows 10/11; installer MSI akan memasangnya bila belum ada).
@@ -85,7 +108,15 @@ Hasil:
 - `src-tauri/target/release/Multi-Muse.exe` (aplikasi; taruh file `portable.flag` di sampingnya untuk mode portable)
 - `src-tauri/target/release/bundle/msi/*.msi`
 
-GitHub Actions (`.github/workflows/build-windows.yml`) membangun MSI dan zip portable di setiap push, dan menerbitkannya ke Releases saat tag `v*` di-push.
+Android: buka folder `android/` di Android Studio (versi terbaru, JDK 17 bawaan Android Studio), atau dari terminal:
+
+```bash
+cd android
+./gradlew assembleDebug
+# hasil: android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+GitHub Actions (`.github/workflows/build-windows.yml`) membangun MSI, zip portable, APK Android dan zip web di setiap push, dan melampirkannya ke Release saat rilis dengan tag `v*` diterbitkan.
 
 ## Struktur
 
@@ -94,7 +125,12 @@ src-tauri/        aplikasi Rust (Tauri 2)
   src/lib.rs      jendela, perintah IPC
   src/manager.rs  akun, webview per akun, tata letak
   src/store.rs    penyimpanan JSON lokal
+  src/quota.rs    pembacaan kuota Muse
+  src/inject.rs   mengisi teks ke kolom chat
 ui/               panel pengelola (HTML/CSS/JS tanpa build step)
+shared/           skrip kuota bersama (Windows dan Android)
+android/          proyek Android Studio (Kotlin + Jetpack Compose)
+web/              dasbor web + api.php sinkron opsional
 packaging/        catatan rilis dan berkas portable
 ```
 
