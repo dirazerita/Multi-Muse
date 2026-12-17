@@ -108,3 +108,5 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 body.light .q-tokens.high b { color: #0a9d88; }
 body.light .q-tokens.mid b { color: #b07200; }
 body.light .q-tokens.low b, body.light .q-tokens.none b { color: #d23455; }
+.avatar { position: relative; }
+.avatar .num { position: absolute; left: -5px; top: -5px; min-width: 16px; height: 16px; border-radius: 8px; padding: 0 3px; font-size: 10px; line-height: 16px; text-align: center; font-weight: 600; background: var(--panel); color: var(--muted); border: 1px solid var(--line); }

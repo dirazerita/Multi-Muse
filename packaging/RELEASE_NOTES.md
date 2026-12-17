@@ -2,6 +2,10 @@
 
 Dibuat Oleh **Harindra Darmawan** · By **Vibetool.Id**
 
+### Baru di v0.3.2
+- **Semua akun bernomor**, bukan hanya 1 sampai 9. Nomornya tetap sama saat daftar dicari, difilter grup atau diurutkan menurut token, jadi akun mudah dikenali. Ctrl+1 sampai Ctrl+9 membuka akun nomor 1 sampai 9.
+- **Jumlah akun** tampil di samping "Akun & kuota", misalnya "15 akun", atau "7 dari 15 akun" saat daftar difilter. Berlaku juga di Android dan web.
+
 ### Baru di v0.3.1
 - **Jumlah token tiap akun** tampil jelas di daftar akun, misalnya "1 miliar token tersisa". Warnanya membandingkan akun dengan akun lain: hijau untuk yang banyak, kuning untuk yang sedang, merah untuk yang sedikit atau habis. Arahkan kursor untuk melihat angka persisnya.
 - **Total token semua akun** di atas daftar, beserta jumlah akun yang tokennya habis.

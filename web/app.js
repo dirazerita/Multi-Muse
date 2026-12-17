@@ -2,7 +2,7 @@
 // Dibuat Oleh Harindra Darmawan · By Vibetool.Id
 "use strict";
 
-const VERSION = "0.3.1";
+const VERSION = "0.3.2";
 const KEY = "multi-muse-web";
 const COLORS = ["#7c5cff", "#00c2a8", "#ff6b6b", "#ffb020", "#3aa0ff", "#e056fd", "#2ecc71", "#ff7f50", "#a0a7c4", "#1abc9c"];
 const SITES = [
@@ -262,6 +262,7 @@ function render() {
     ? [`<button class="chip ${groupFilter ? "" : "on"}" data-group="">Semua</button>`].concat(groups.map((g) => `<button class="chip ${g === groupFilter ? "on" : ""}" data-group="${esc(g)}">${esc(g)}</button>`)).join("")
     : "";
 
+  const list0 = visible();
   const muse = data.accounts.filter((a) => isMuse(a.url));
   const noted = muse.filter((a) => a.quota && a.quota.planUsedPercent != null);
   const low = noted.filter((a) => a.quota.planUsedPercent < 70).length;
@@ -270,7 +271,7 @@ function render() {
   const max = toks.reduce((m, n) => Math.max(m, n), 0);
   $("sort").value = sortMode;
   $("summary").innerHTML = data.accounts.length
-    ? `<div class="stat"><b>${data.accounts.length}</b><span>akun</span></div>
+    ? `<div class="stat"><b>${data.accounts.length}</b><span>akun${list0.length !== data.accounts.length ? ` (${list0.length} tampil)` : ""}</span></div>
        <div class="stat"><b>${muse.length}</b><span>akun Muse</span></div>
        <div class="stat"><b>${low}</b><span>kuota masih longgar (&lt;70%)</span></div>
        <div class="stat"><b>${ready}</b><span>sudah lewat waktu reset</span></div>
@@ -278,11 +279,13 @@ function render() {
     : "";
 
   const list = visible();
+  // Nomor tetap tiap akun = urutannya di daftar lengkap (bawaan).
+  const numbers = new Map(data.accounts.slice().sort((a, b) => (b.pinned - a.pinned) || (a.createdMs - b.createdMs)).map((a, i) => [a.id, i + 1]));
   $("grid").innerHTML = list.length
     ? list.map((a) => `
       <article class="card" style="--c:${esc(a.color)}" data-id="${esc(a.id)}">
         <div class="card-head">
-          <div class="avatar" style="background:${esc(a.color)}">${esc(a.label.slice(0, 1).toUpperCase())}</div>
+          <div class="avatar" style="background:${esc(a.color)}">${esc(a.label.slice(0, 1).toUpperCase())}<span class="num">${numbers.get(a.id)}</span></div>
           <div style="min-width:0;flex:1">
             <div class="card-title">${esc(a.label)}${a.pinned ? ' <span class="pin" title="Disematkan">★</span>' : ""}</div>
             <div class="card-sub"><span class="badge site">${esc(siteName(a.url))}</span>${a.group ? `<span class="badge">${esc(a.group)}</span>` : ""}</div>

@@ -42,6 +42,7 @@ Multi-Muse adalah implementasi tersendiri yang terinspirasi dari [muse-switcher]
 - **Kunci PIN** (**Ctrl+L**): menyembunyikan semua akun sampai PIN dimasukkan.
 - **Mode mini** (**Ctrl+M**): jendela kecil yang selalu di atas.
 - **Palet perintah** (**Ctrl+K**), **Ctrl+Tab** untuk akun berikutnya, **Ctrl+1 … Ctrl+9**, **Ctrl+Shift+B** untuk kirim teks.
+- **Semua akun bernomor** dan jumlah akun tampil di atas daftar. Nomor akun tetap sama saat dicari, difilter atau diurutkan.
 - **Cadangan**: simpan dan pulihkan daftar akun, grup, catatan dan kartu (tanpa data login), bisa dibuka juga di versi Android dan web.
 - **Tema terang/gelap**, navigasi (kembali, maju, muat ulang, halaman awal, salin tautan, buka di browser), hemat RAM, mode portable.
 - **Privasi**: tidak ada server, telemetri, atau sinkronisasi. Halaman situs tidak punya akses ke perintah aplikasi.

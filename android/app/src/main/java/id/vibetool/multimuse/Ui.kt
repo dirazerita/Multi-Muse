@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -374,6 +375,8 @@ private fun DrawerContent(app: AppController, onPick: (String) -> Unit, onDialog
     val sortMode = app.data.settings.sortMode
     val known = app.data.accounts.filter { isMuse(it.url) }.mapNotNull { tokenInfo(it.quota) }
     val maxTok = known.maxOfOrNull { it.left } ?: 0.0
+    // Nomor tetap tiap akun = urutannya di daftar lengkap (juga saat dicari atau diurutkan).
+    val numbers = sortedAccounts(app.data.accounts).withIndex().associate { (i, a) -> a.id to i + 1 }
     val list = sortByTokens(sortedAccounts(app.data.accounts), sortMode).filter { a ->
         (group.isEmpty() || a.group == group) &&
             (q.isEmpty() || a.label.lowercase().contains(q) || a.note.lowercase().contains(q) ||
@@ -408,7 +411,13 @@ private fun DrawerContent(app: AppController, onPick: (String) -> Unit, onDialog
             }
         }
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("AKUN & KUOTA", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            val total = app.data.accounts.size
+            val count = when {
+                total == 0 -> ""
+                list.size == total -> " · $total akun"
+                else -> " · ${list.size} dari $total akun"
+            }
+            Text("AKUN & KUOTA$count", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             TextButton(onClick = { app.refreshQuota(null) }) { Text("⟳ Segarkan kuota", fontSize = 12.sp) }
         }
         if (known.isNotEmpty()) {
@@ -454,6 +463,7 @@ private fun DrawerContent(app: AppController, onPick: (String) -> Unit, onDialog
                     open = app.pool.isOpen(a.id),
                     refreshing = app.refreshing.contains(a.id),
                     maxTokens = maxTok,
+                    number = numbers[a.id] ?: 0,
                     onClick = { onPick(a.id) },
                     onRefresh = { app.refreshQuota(a.id) },
                     onEdit = { onDialog(DialogState.EditAccount(a)) },
@@ -498,6 +508,7 @@ private fun AccountRow(
     open: Boolean,
     refreshing: Boolean,
     maxTokens: Double,
+    number: Int,
     onClick: () -> Unit,
     onRefresh: () -> Unit,
     onEdit: () -> Unit,
@@ -516,6 +527,15 @@ private fun AccountRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(a.label.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold)
+            }
+            if (number > 0) {
+                Text(
+                    "$number", fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.TopStart).offset(x = (-4).dp, y = (-4).dp)
+                        .clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 4.dp),
+                )
             }
             if (open) {
                 Box(

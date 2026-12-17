@@ -359,16 +359,23 @@ function render() {
   const max = maxTokens();
   renderSortBar(max);
   const accounts = sortAccounts(visibleAccounts());
+  const total = state.accounts.length;
+  const countEl = $("list-count");
+  countEl.textContent = !total ? "" : accounts.length === total ? `${total} akun` : `${accounts.length} dari ${total} akun`;
+  countEl.title = total ? `Jumlah akun: ${total}` : "";
   if (state.accounts.length === 0) {
     list.innerHTML = `<div class="empty">Belum ada akun. Klik <strong>Tambah Akun</strong> untuk mulai.</div>`;
   } else if (accounts.length === 0) {
     list.innerHTML = `<div class="empty">Tidak ada akun yang cocok.</div>`;
   } else {
     list.innerHTML = accounts
-      .map((a, i) => {
+      .map((a) => {
         const active = a.id === state.activeId;
         const live = state.openIds.includes(a.id);
-        const num = filter || groupFilter || sortMode ? "" : i < 9 ? `<span class="num">${i + 1}</span>` : "";
+        // Nomor tetap = urutan akun di daftar lengkap, juga saat dicari,
+        // difilter grup atau diurutkan menurut token. Ctrl+1..9 memakai nomor ini.
+        const pos = state.accounts.findIndex((x) => x.id === a.id) + 1;
+        const num = `<span class="num${pos > 99 ? " wide" : ""}" title="Akun nomor ${pos}${pos <= 9 ? " (Ctrl+" + pos + ")" : ""}">${pos}</span>`;
         const muse = isMuse(a.url);
         const split = a.id === state.splitId;
         const badges = (muse ? "" : `<span class="site-badge">${esc(siteName(a.url))}</span>`) +
@@ -775,7 +782,7 @@ function bind() {
     if (e.key === "\\") { e.preventDefault(); toggleSplit(); return; }
     if (e.shiftKey && k === "b") { e.preventDefault(); showBroadcast(); return; }
     if (/^[1-9]$/.test(e.key)) {
-      const acc = visibleAccounts()[Number(e.key) - 1];
+      const acc = state.accounts[Number(e.key) - 1];
       if (acc) { e.preventDefault(); call("switch_account", { id: acc.id }).catch(() => {}); }
     } else if (e.key.toLowerCase() === "n") {
       e.preventDefault(); showAccountDialog(null);

@@ -109,6 +109,8 @@ button { font: inherit; color: inherit; }
   background: #0b0d14; color: var(--muted); border: 1px solid var(--line);
   text-shadow: none; font-weight: 600; padding: 0 3px;
 }
+.avatar .num.wide { font-size: 9px; }
+.list-count { text-transform: none; letter-spacing: 0; color: var(--text); font-weight: 600; margin-left: 4px; }
 .acc-text { min-width: 0; flex: 1; }
 .acc-label { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .acc-note { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
