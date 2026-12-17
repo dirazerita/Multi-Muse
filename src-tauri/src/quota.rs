@@ -31,6 +31,12 @@ pub struct Quota {
   pub extra_value: String,
   pub extra_subtext: String,
   pub extra_used_percent: Option<u8>,
+  /// Sisa token tambahan (angka dari Muse, atau dari teks "1B tokens left").
+  pub extra_left: Option<f64>,
+  /// Total token tambahan yang dimiliki, bila Muse memberikannya.
+  pub extra_total: Option<f64>,
+  /// `true` bila `extra_left` dibulatkan dari teks (mis. "1B").
+  pub extra_left_approx: bool,
   /// Waktu data kuota terakhir berhasil dibaca.
   pub updated_ms: i64,
   /// Waktu terakhir dicoba (berhasil atau tidak).
@@ -63,6 +69,11 @@ fn pct(v: &Value, k: &str) -> Option<u8> {
   v.get(k).and_then(Value::as_f64).map(|x| x.clamp(0.0, 100.0).round() as u8)
 }
 
+/// Jumlah token: bilangan non-negatif yang masuk akal (di bawah 10^15).
+fn tokens(v: &Value, k: &str) -> Option<f64> {
+  v.get(k).and_then(Value::as_f64).filter(|x| x.is_finite() && *x >= 0.0 && *x < 1e15).map(f64::round)
+}
+
 /// Ubah hasil mentah dari `READ_JS` menjadi hasil terstruktur. `since_ms`
 /// adalah waktu pemicu, supaya hasil lama tidak dianggap baru.
 pub fn parse_read(raw: &Value, since_ms: i64, now_ms: i64) -> ReadOutcome {
@@ -90,6 +101,9 @@ pub fn parse_read(raw: &Value, since_ms: i64, now_ms: i64) -> ReadOutcome {
         extra_value: s(d, "extraValue", 60),
         extra_subtext: s(d, "extraSubtext", 60),
         extra_used_percent: pct(d, "extraUsedPercent"),
+        extra_left: tokens(d, "extraLeft"),
+        extra_total: tokens(d, "extraTotal"),
+        extra_left_approx: d.get("extraLeftApprox").and_then(Value::as_bool).unwrap_or(false),
         updated_ms: now_ms,
         checked_ms: now_ms,
       };
@@ -116,7 +130,8 @@ mod tests {
         "planSubtext": "Weekly limit resets on Dec 21", "planUsedPercent": 0,
         "resetsAtMs": 1797811200000i64, "unlimited": false, "depleted": false,
         "extraLabel": "Additional tokens", "extraValue": "0% used (1B tokens left)",
-        "extraSubtext": "Never expires", "extraUsedPercent": 0
+        "extraSubtext": "Never expires", "extraUsedPercent": 0,
+        "extraLeft": 1000000000.0, "extraTotal": null, "extraLeftApprox": true
       }
     });
     match parse_read(&raw, 4000, 9000) {
@@ -125,6 +140,9 @@ mod tests {
         assert_eq!(q.plan_used_percent, Some(0));
         assert_eq!(q.extra_value, "0% used (1B tokens left)");
         assert_eq!(q.updated_ms, 9000);
+        assert_eq!(q.extra_left, Some(1e9));
+        assert_eq!(q.extra_total, None);
+        assert!(q.extra_left_approx);
         assert_eq!(q.resets_at_ms, Some(1797811200000));
       }
       _ => panic!("expected ok"),

@@ -43,6 +43,10 @@ function siteName(url) {
 let state = null;
 let filter = "";
 let groupFilter = "";
+// Urutan daftar: "" (bawaan), "desc" (token terbanyak), "asc" (token tersedikit).
+let sortMode = "";
+try { sortMode = localStorage.getItem("mm-sort") || ""; } catch (_) { /* abaikan */ }
+if (!["", "desc", "asc"].includes(sortMode)) sortMode = "";
 let overlayOn = false;
 let menuForId = null;
 
@@ -92,6 +96,68 @@ function extraText(q) {
   return v;
 }
 
+// Sisa token tambahan sebuah akun: { n, approx, total } atau null.
+// Data lama (sebelum v0.3.1) belum punya extraLeft, jadi dibaca dari teksnya.
+function tokenInfo(q) {
+  if (!q || !(q.updatedMs > 0)) return null;
+  if (typeof q.extraLeft === "number" && Number.isFinite(q.extraLeft)) {
+    return { n: q.extraLeft, approx: !!q.extraLeftApprox, total: typeof q.extraTotal === "number" ? q.extraTotal : null };
+  }
+  const m = (q.extraValue || "").match(/([\d][\d.,]*)\s*([KMBT])?\s*tokens?\s*left/i);
+  if (!m) return null;
+  const base = parseFloat(m[1].replace(/,/g, ""));
+  if (!Number.isFinite(base)) return null;
+  const mult = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 }[(m[2] || "").toUpperCase()] || 1;
+  return { n: Math.round(base * mult), approx: !!m[2], total: null };
+}
+
+// 1500000000 → "1,5 miliar"; 250000 → "250 ribu".
+function fmtTokens(n) {
+  const units = [[1e12, "triliun"], [1e9, "miliar"], [1e6, "juta"], [1e3, "ribu"]];
+  for (const [v, name] of units) {
+    if (n >= v) {
+      const x = n / v;
+      const digits = x < 10 ? 2 : x < 100 ? 1 : 0;
+      return `${x.toLocaleString("id-ID", { maximumFractionDigits: digits })} ${name}`;
+    }
+  }
+  return Math.round(n).toLocaleString("id-ID");
+}
+
+function fmtExact(n) {
+  return Math.round(n).toLocaleString("id-ID");
+}
+
+// Warna jumlah token dibanding akun lain: banyak, sedang, sedikit, habis.
+function tokenLevel(n, max) {
+  if (n <= 0) return "none";
+  if (!(max > 0)) return "high";
+  const r = n / max;
+  if (r >= 0.5) return "high";
+  if (r >= 0.15) return "mid";
+  return "low";
+}
+
+function maxTokens() {
+  if (!state) return 0;
+  let max = 0;
+  for (const a of state.accounts) {
+    const t = isMuse(a.url) ? tokenInfo(a.quota) : null;
+    if (t && t.n > max) max = t.n;
+  }
+  return max;
+}
+
+function tokenLine(q, max) {
+  const t = tokenInfo(q);
+  if (!t) return "";
+  const lvl = tokenLevel(t.n, max);
+  const amount = t.n <= 0 ? "0" : `${t.approx ? "±" : ""}${fmtTokens(t.n)}`;
+  const of = t.total ? ` dari ${fmtTokens(t.total)}` : "";
+  const exact = t.approx ? `Sekitar ${fmtExact(t.n)} token (dibulatkan oleh Muse)` : `${fmtExact(t.n)} token${t.total ? " dari " + fmtExact(t.total) : ""}`;
+  return `<div class="q-tokens ${lvl}" title="${esc(exact)}"><span class="tok-dot"></span><b>${esc(amount)}</b> token tersisa${esc(of)}</div>`;
+}
+
 function hasNumbers(q) {
   return !!q && (q.updatedMs > 0) && (q.planUsedPercent != null || q.unlimited || !!q.planValue);
 }
@@ -115,7 +181,7 @@ function resetText(q) {
   return q.planSubtext || "";
 }
 
-function quotaHtml(a) {
+function quotaHtml(a, max = 0) {
   const q = a.quota;
   const live = state.openIds.includes(a.id);
   const busy = (state.refreshingIds || []).includes(a.id);
@@ -144,11 +210,12 @@ function quotaHtml(a) {
   if (q.extraLabel || q.extraValue) {
     const ep = q.extraUsedPercent;
     const et = extraText(q);
+    const tok = tokenLine(q, max);
     extra = `<div class="q-row">
       <div class="q-line"><span class="q-name" title="${esc(q.extraLabel)}${q.extraSubtext ? " · " + esc(q.extraSubtext) : ""}">${esc(q.extraLabel || "Token tambahan")}</span>
         <span class="q-val ${ep != null ? level(ep, false) : ""}">${esc(ep != null ? ep + "%" : "")}</span></div>
       ${ep != null ? `<div class="q-bar thin ${level(ep, false)}"><i style="width:${ep}%"></i></div>` : ""}
-      ${et ? `<div class="q-sub">${esc(et)}${q.extraSubtext ? `<span class="sep">·</span>${esc(q.extraSubtext)}` : ""}</div>` : ""}
+      ${tok ? tok : et ? `<div class="q-sub">${esc(et)}${q.extraSubtext ? `<span class="sep">·</span>${esc(q.extraSubtext)}` : ""}</div>` : ""}
     </div>`;
   }
 
@@ -175,7 +242,9 @@ function renderCurrentQuota(active) {
   if (!active || !hasNumbers(q)) { el.classList.add("hidden"); return; }
   const v = planValue(q);
   const reset = resetText(q);
-  el.innerHTML = `${planBar(q)}<span class="cq-text"><b class="q-val ${v.cls}">${esc(v.text)}</b> ${esc(q.planLabel || "")}${reset ? " · " + esc(reset) : ""}</span>`;
+  const t = tokenInfo(q);
+  const tok = t ? ` · <b class="cq-tok">${esc((t.approx && t.n > 0 ? "±" : "") + (t.n > 0 ? fmtTokens(t.n) : "0"))}</b> token` : "";
+  el.innerHTML = `${planBar(q)}<span class="cq-text"><b class="q-val ${v.cls}">${esc(v.text)}</b> ${esc(q.planLabel || "")}${reset ? " · " + esc(reset) : ""}${tok}</span>`;
   el.title = `${q.planLabel || ""} ${q.planValue || ""}${q.extraValue ? "\n" + (q.extraLabel || "") + " " + q.extraValue : ""}\nDiperbarui ${fmtAgo(q.updatedMs)}`;
   el.classList.remove("hidden");
 }
@@ -243,6 +312,40 @@ function renderGroups() {
     .join("") + (groupFilter ? `<button class="chip ghost" data-sleep-group="${esc(groupFilter)}" title="Tutup semua akun di grup ini untuk menghemat memori">💤 Tidurkan grup</button>` : "");
 }
 
+// Akun tanpa data token (atau bukan Muse) selalu di bawah.
+function sortAccounts(list) {
+  if (!sortMode) return list;
+  const key = (a) => {
+    const t = isMuse(a.url) ? tokenInfo(a.quota) : null;
+    return t ? t.n : null;
+  };
+  return list
+    .map((a, i) => ({ a, i, k: key(a) }))
+    .sort((x, y) => {
+      if (x.k === null && y.k === null) return x.i - y.i;
+      if (x.k === null) return 1;
+      if (y.k === null) return -1;
+      if (x.k !== y.k) return sortMode === "asc" ? x.k - y.k : y.k - x.k;
+      return x.i - y.i;
+    })
+    .map((x) => x.a);
+}
+
+function renderSortBar(max) {
+  const el = $("sort-bar");
+  if (!el) return;
+  const known = state.accounts.filter((a) => isMuse(a.url) && tokenInfo(a.quota));
+  if (!known.length) { el.classList.add("hidden"); return; }
+  el.classList.remove("hidden");
+  const total = known.reduce((sum, a) => sum + tokenInfo(a.quota).n, 0);
+  const approx = known.some((a) => tokenInfo(a.quota).approx);
+  const empty = known.filter((a) => tokenInfo(a.quota).n <= 0).length;
+  $("sort-select").value = sortMode;
+  const tot = $("token-total");
+  tot.innerHTML = `Total <b>${esc((approx ? "±" : "") + fmtTokens(total))}</b> token${empty ? ` · <span class="tok-empty">${empty} habis</span>` : ""}`;
+  tot.title = `${fmtExact(total)} token tambahan dari ${known.length} akun${max > 0 ? "\nTerbanyak: " + fmtExact(max) : ""}`;
+}
+
 function render() {
   if (!state) return;
   $("app").classList.toggle("collapsed", !!state.settings.sidebarCollapsed);
@@ -253,7 +356,9 @@ function render() {
   renderGroups();
 
   const list = $("account-list");
-  const accounts = visibleAccounts();
+  const max = maxTokens();
+  renderSortBar(max);
+  const accounts = sortAccounts(visibleAccounts());
   if (state.accounts.length === 0) {
     list.innerHTML = `<div class="empty">Belum ada akun. Klik <strong>Tambah Akun</strong> untuk mulai.</div>`;
   } else if (accounts.length === 0) {
@@ -263,7 +368,7 @@ function render() {
       .map((a, i) => {
         const active = a.id === state.activeId;
         const live = state.openIds.includes(a.id);
-        const num = filter || groupFilter ? "" : i < 9 ? `<span class="num">${i + 1}</span>` : "";
+        const num = filter || groupFilter || sortMode ? "" : i < 9 ? `<span class="num">${i + 1}</span>` : "";
         const muse = isMuse(a.url);
         const split = a.id === state.splitId;
         const badges = (muse ? "" : `<span class="site-badge">${esc(siteName(a.url))}</span>`) +
@@ -277,7 +382,7 @@ function render() {
             <div class="acc-label">${esc(a.label)}${a.pinned ? '<span class="acc-pin" title="Disematkan">★</span>' : ""}</div>
             ${badges ? `<div class="badges">${badges}</div>` : ""}
             ${a.note ? `<div class="acc-note">${esc(a.note)}</div>` : ""}
-            ${muse ? quotaHtml(a) : `<div class="q-msg site-msg">${live ? "Terbuka" : "Klik untuk membuka"} · ${esc(hostOf(a.url))}</div>`}
+            ${muse ? quotaHtml(a, max) : `<div class="q-msg site-msg">${live ? "Terbuka" : "Klik untuk membuka"} · ${esc(hostOf(a.url))}</div>`}
           </div>
           <button class="acc-more" data-more="${esc(a.id)}" title="Pilihan">⋯</button>
         </div>`;
@@ -571,6 +676,11 @@ function bind() {
     call("set_sidebar_collapsed", { collapsed: !state.settings.sidebarCollapsed }).catch(() => {});
 
   $("search").addEventListener("input", (e) => { filter = e.target.value; render(); });
+  $("sort-select").addEventListener("change", (e) => {
+    sortMode = e.target.value;
+    try { localStorage.setItem("mm-sort", sortMode); } catch (_) { /* abaikan */ }
+    render();
+  });
 
   $("btn-refresh-all").onclick = () => refreshQuota(null);
   $("btn-split").onclick = toggleSplit;

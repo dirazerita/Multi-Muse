@@ -1201,7 +1201,8 @@ impl AppManager {
           "url": a.url, "group": a.group,
           "quota": a.quota.as_ref().filter(|q| q.updated_ms > 0).map(|q| serde_json::json!({
             "planLabel": q.plan_label, "planUsedPercent": q.plan_used_percent,
-            "resetsAtMs": q.resets_at_ms, "extraValue": q.extra_value, "updatedMs": q.updated_ms
+            "resetsAtMs": q.resets_at_ms, "extraValue": q.extra_value,
+            "extraLeft": q.extra_left, "updatedMs": q.updated_ms
           })),
         })
       })

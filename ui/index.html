@@ -32,6 +32,15 @@
         <button class="link-btn" id="btn-refresh-all" title="Baca ulang kuota semua akun yang sedang terbuka">⟳ Segarkan kuota</button>
       </div>
 
+      <div class="sort-bar hidden" id="sort-bar">
+        <span class="token-total" id="token-total"></span>
+        <select id="sort-select" title="Urutkan daftar akun menurut sisa token tambahan">
+          <option value="">Urutan bawaan</option>
+          <option value="desc">Token terbanyak</option>
+          <option value="asc">Token tersedikit</option>
+        </select>
+      </div>
+
       <div class="account-list" id="account-list"></div>
 
       <div class="sidebar-footer">

@@ -10,6 +10,7 @@ Bisa:
 - Daftar akun dengan nama, catatan, grup, warna dan sematkan.
 - Tautan cepat untuk membuka situs tiap akun di tab baru.
 - Mencatat kuota secara manual (persen terpakai, waktu reset, token tambahan) dan melihat hitung mundur ke waktu reset.
+- Mencatat sisa token tiap akun (misalnya `1B`, `250M` atau `1,5 miliar`), melihat totalnya, dan mengurutkan akun dari token terbanyak atau tersedikit.
 - Kartu teks yang bisa disalin.
 - Simpan dan pulihkan cadangan dengan format yang sama dengan Multi-Muse Windows dan Android.
 - Sinkron opsional ke hosting sendiri dengan kata sandi, supaya data sama di beberapa perangkat.

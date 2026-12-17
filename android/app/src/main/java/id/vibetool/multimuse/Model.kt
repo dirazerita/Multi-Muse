@@ -6,6 +6,8 @@ import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.text.NumberFormat
+import java.util.Locale
 import java.util.UUID
 
 const val DEFAULT_SITE = "https://muse.ai/"
@@ -90,6 +92,11 @@ data class Quota(
     val extraValue: String = "",
     val extraSubtext: String = "",
     val extraUsedPercent: Int? = null,
+    /** Sisa token tambahan (angka dari Muse, atau dari teks "1B tokens left"). */
+    val extraLeft: Double? = null,
+    val extraTotal: Double? = null,
+    /** true bila [extraLeft] dibulatkan dari teks Muse. */
+    val extraLeftApprox: Boolean = false,
     val updatedMs: Long = 0,
     val checkedMs: Long = 0,
 ) {
@@ -103,6 +110,8 @@ data class Quota(
         .put("unlimited", unlimited).put("depleted", depleted)
         .put("extraLabel", extraLabel).put("extraValue", extraValue).put("extraSubtext", extraSubtext)
         .put("extraUsedPercent", extraUsedPercent ?: JSONObject.NULL)
+        .put("extraLeft", extraLeft ?: JSONObject.NULL).put("extraTotal", extraTotal ?: JSONObject.NULL)
+        .put("extraLeftApprox", extraLeftApprox)
         .put("updatedMs", updatedMs).put("checkedMs", checkedMs)
 
     companion object {
@@ -122,6 +131,9 @@ data class Quota(
                 extraValue = clampText(o.optString("extraValue"), 60),
                 extraSubtext = clampText(o.optString("extraSubtext"), 60),
                 extraUsedPercent = optPct(o, "extraUsedPercent"),
+                extraLeft = optTokens(o, "extraLeft"),
+                extraTotal = optTokens(o, "extraTotal"),
+                extraLeftApprox = o.optBoolean("extraLeftApprox"),
                 updatedMs = o.optLong("updatedMs"),
                 checkedMs = o.optLong("checkedMs"),
             )
@@ -134,6 +146,58 @@ fun optPct(o: JSONObject, k: String): Int? {
     val d = o.optDouble(k, Double.NaN)
     if (d.isNaN()) return null
     return d.toInt().coerceIn(0, 100)
+}
+
+/** Jumlah token: bilangan non-negatif yang masuk akal (di bawah 10^15). */
+fun optTokens(o: JSONObject, k: String): Double? {
+    if (!o.has(k) || o.isNull(k)) return null
+    val d = o.optDouble(k, Double.NaN)
+    if (d.isNaN() || d.isInfinite() || d < 0 || d >= 1e15) return null
+    return Math.round(d).toDouble()
+}
+
+data class TokenInfo(val left: Double, val approx: Boolean, val total: Double?)
+
+private val TOKENS_LEFT_RE = Regex("([0-9][0-9.,]*)\\s*([KMBTkmbt])?\\s*tokens?\\s*left", RegexOption.IGNORE_CASE)
+
+/** Sisa token tambahan sebuah akun. Data lama dibaca dari teksnya. */
+fun tokenInfo(q: Quota?): TokenInfo? {
+    if (q == null || !q.hasData()) return null
+    q.extraLeft?.let { return TokenInfo(it, q.extraLeftApprox, q.extraTotal) }
+    val m = TOKENS_LEFT_RE.find(q.extraValue) ?: return null
+    val base = m.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
+    val unit = m.groupValues[2].uppercase()
+    val mult = when (unit) { "K" -> 1e3; "M" -> 1e6; "B" -> 1e9; "T" -> 1e12; else -> 1.0 }
+    return TokenInfo(Math.round(base * mult).toDouble(), unit.isNotEmpty(), null)
+}
+
+private fun idNumber(digits: Int): NumberFormat =
+    NumberFormat.getNumberInstance(Locale("id", "ID")).apply { maximumFractionDigits = digits }
+
+/** 1500000000 → "1,5 miliar"; 250000 → "250 ribu". */
+fun fmtTokens(n: Double): String {
+    val units = listOf(1e12 to "triliun", 1e9 to "miliar", 1e6 to "juta", 1e3 to "ribu")
+    for ((v, name) in units) {
+        if (n >= v) {
+            val x = n / v
+            return "${idNumber(if (x < 10) 2 else if (x < 100) 1 else 0).format(x)} $name"
+        }
+    }
+    return idNumber(0).format(n)
+}
+
+fun fmtExact(n: Double): String = idNumber(0).format(n)
+
+/** Urutan daftar: "" bawaan, "desc" token terbanyak, "asc" token tersedikit. */
+val SORT_MODES = listOf("" to "Urutan bawaan", "desc" to "Token terbanyak", "asc" to "Token tersedikit")
+
+/** Akun tanpa data token (atau bukan Muse) selalu di bawah. Urutan stabil. */
+fun sortByTokens(list: List<Account>, mode: String): List<Account> {
+    if (mode != "desc" && mode != "asc") return list
+    val keyed = list.map { a -> a to (if (isMuse(a.url)) tokenInfo(a.quota)?.left else null) }
+    val known = keyed.filter { it.second != null }
+    val sorted = if (mode == "desc") known.sortedByDescending { it.second } else known.sortedBy { it.second }
+    return sorted.map { it.first } + keyed.filter { it.second == null }.map { it.first }
 }
 
 fun optLong(o: JSONObject, k: String): Long? {
@@ -189,6 +253,7 @@ data class Settings(
     val quotaMinutes: Int = 10, // 0 = mati
     val maxWarm: Int = 3,
     val lastActiveId: String? = null,
+    val sortMode: String = "",
 )
 
 data class StoreData(
@@ -227,6 +292,7 @@ class Store(context: Context) {
                 quotaMinutes = (s?.optInt("quotaMinutes", 10) ?: 10).let { if (it in listOf(0, 5, 10, 15, 30, 60)) it else 10 },
                 maxWarm = (s?.optInt("maxWarm", 3) ?: 3).coerceIn(1, 5),
                 lastActiveId = s?.optString("lastActiveId")?.takeIf { it.isNotBlank() },
+                sortMode = (s?.optString("sortMode") ?: "").let { m -> if (SORT_MODES.any { it.first == m }) m else "" },
             )
             StoreData(accounts, cards, settings)
         } catch (_: Exception) {
@@ -244,7 +310,8 @@ class Store(context: Context) {
                 JSONObject()
                     .put("quotaMinutes", d.settings.quotaMinutes)
                     .put("maxWarm", d.settings.maxWarm)
-                    .put("lastActiveId", d.settings.lastActiveId ?: JSONObject.NULL),
+                    .put("lastActiveId", d.settings.lastActiveId ?: JSONObject.NULL)
+                    .put("sortMode", d.settings.sortMode),
             )
         val tmp = File(file.parentFile, file.name + ".tmp")
         tmp.writeText(o.toString())
@@ -266,6 +333,7 @@ object Backup {
                     .put("planUsedPercent", it.planUsedPercent ?: JSONObject.NULL)
                     .put("resetsAtMs", it.resetsAtMs ?: JSONObject.NULL)
                     .put("extraValue", it.extraValue)
+                    .put("extraLeft", it.extraLeft ?: JSONObject.NULL)
                     .put("updatedMs", it.updatedMs)
             }
             accounts.put(

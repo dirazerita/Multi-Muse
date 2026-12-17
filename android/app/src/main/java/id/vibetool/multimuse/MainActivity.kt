@@ -323,6 +323,11 @@ class AppController(private val activity: MainActivity) {
         }
     }
 
+    fun setSortMode(m: String) {
+        if (SORT_MODES.none { it.first == m }) return
+        commit(data.copy(settings = data.settings.copy(sortMode = m)))
+    }
+
     fun setMaxWarm(n: Int) {
         commit(data.copy(settings = data.settings.copy(maxWarm = n.coerceIn(1, 5))))
         pool.evict(data.settings.maxWarm, activeId)

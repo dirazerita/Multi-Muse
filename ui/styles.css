@@ -132,7 +132,8 @@ button { font: inherit; color: inherit; }
 .app.collapsed .acc-text,
 .app.collapsed .acc-more,
 .app.collapsed .credit,
-.app.collapsed .list-head { display: none; }
+.app.collapsed .list-head,
+.app.collapsed .sort-bar { display: none; }
 .app.collapsed .brand { justify-content: center; padding: 14px 0 10px; }
 .app.collapsed .add-btn { margin: 4px 10px 10px; padding: 9px 0; }
 .app.collapsed .acc { justify-content: center; padding: 8px 0; }
@@ -145,6 +146,22 @@ button { font: inherit; color: inherit; }
 .link-btn { border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; padding: 3px 6px; border-radius: 6px; }
 .link-btn:hover { background: var(--panel-2); color: var(--text); }
 .link-btn.busy { pointer-events: none; opacity: .6; }
+.sort-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 16px 8px; font-size: 11.5px; }
+.sort-bar.hidden { display: none; }
+.token-total { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.token-total b { color: var(--text); font-variant-numeric: tabular-nums; }
+.token-total .tok-empty { color: #ff8aa0; }
+.sort-bar select { flex: none; background: var(--panel-2); color: var(--text); border: 1px solid #2a2f48; border-radius: 7px; font-size: 11.5px; padding: 3px 6px; cursor: pointer; }
+.q-tokens { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.q-tokens b { font-size: 13px; font-variant-numeric: tabular-nums; }
+.q-tokens .tok-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
+.q-tokens.high b { color: #3fd9c3; }
+.q-tokens.high .tok-dot { background: #3fd9c3; }
+.q-tokens.mid b { color: #ffc861; }
+.q-tokens.mid .tok-dot { background: #ffb020; }
+.q-tokens.low b, .q-tokens.none b { color: #ff8aa0; }
+.q-tokens.low .tok-dot, .q-tokens.none .tok-dot { background: var(--danger); }
+.current-quota .cq-tok { color: #3fd9c3; }
 .acc .avatar { margin-top: 2px; }
 .acc-more { margin-top: 2px; }
 .quota { margin-top: 6px; display: grid; gap: 5px; }
@@ -332,3 +349,8 @@ body.light .split-badge { color: #5a3df0; }
 body.light .lock { background: radial-gradient(900px 500px at 50% 0%, #e7e2ff 0%, var(--bg) 70%); }
 body.light .modal-backdrop { background: rgba(30,32,50,.35); }
 body.light .field input[type=text], body.light .field textarea, body.light .field input[type=number], body.light .field select, body.light .field input[type=password], body.light .search { background: #ffffff; color: var(--text); }
+
+body.light .sort-bar select { background: #fff; border-color: #d0d4e4; }
+body.light .q-tokens.high b, body.light .current-quota .cq-tok { color: #0a9d88; }
+body.light .q-tokens.mid b { color: #b07200; }
+body.light .q-tokens.low b, body.light .q-tokens.none b { color: #d23455; }

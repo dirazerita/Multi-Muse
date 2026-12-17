@@ -2,7 +2,7 @@
 // Dibuat Oleh Harindra Darmawan · By Vibetool.Id
 "use strict";
 
-const VERSION = "0.3.0";
+const VERSION = "0.3.1";
 const KEY = "multi-muse-web";
 const COLORS = ["#7c5cff", "#00c2a8", "#ff6b6b", "#ffb020", "#3aa0ff", "#e056fd", "#2ecc71", "#ff7f50", "#a0a7c4", "#1abc9c"];
 const SITES = [
@@ -50,6 +50,9 @@ function normalizeUrl(raw) {
 let data = load();
 let groupFilter = "";
 let query = "";
+let sortMode = "";
+try { sortMode = localStorage.getItem("mm-web-sort") || ""; } catch (_) { /* abaikan */ }
+if (!["", "desc", "asc"].includes(sortMode)) sortMode = "";
 let sync = { available: false, configured: false, setup: false, loggedIn: false, rev: 0, busy: false };
 
 function blank() { return { accounts: [], cards: [], settings: { theme: "dark", hideNotice: false }, serverRev: 0 }; }
@@ -64,6 +67,7 @@ function sanitizeQuota(q) {
     planUsedPercent: Number.isFinite(pct) && q.planUsedPercent !== null && q.planUsedPercent !== "" ? Math.max(0, Math.min(100, Math.round(pct))) : null,
     resetsAtMs: Number.isFinite(reset) && reset > 0 ? reset : null,
     extraValue: clamp(q.extraValue, 60),
+    extraLeft: Number.isFinite(Number(q.extraLeft)) && q.extraLeft !== null && q.extraLeft !== "" && Number(q.extraLeft) >= 0 && Number(q.extraLeft) < 1e15 ? Math.round(Number(q.extraLeft)) : null,
     updatedMs: Number.isFinite(upd) && upd > 0 ? upd : 0,
   };
 }
@@ -158,8 +162,61 @@ function agoText(ms) {
 
 const level = (p) => (p == null ? "" : p >= 90 ? "bad" : p >= 70 ? "warn" : "");
 
+// ---------------------------------------------------------------- token
+// "1B", "250M", "1,5 miliar", "120 juta", "1500000" → angka. Huruf K/M/B/T
+// mengikuti tampilan Muse (bahasa Inggris), jadi M = juta.
+function parseTokens(raw) {
+  const t = String(raw || "").trim().toLowerCase().replace(/tokens?|token|left|tersisa/g, "").trim();
+  if (!t) return null;
+  const m = t.match(/^([\d][\d.,]*)\s*(k|m|b|t|rb|ribu|jt|juta|miliar|milyar|triliun)?$/);
+  if (!m) return null;
+  let num = m[1];
+  if (m[2]) num = num.replace(",", ".");                 // "1,5 miliar"
+  else num = num.replace(/[.,](?=\d{3}(\D|$))/g, "");    // "1.500.000" atau "1,500,000"
+  const base = parseFloat(num.replace(",", "."));
+  if (!Number.isFinite(base) || base < 0) return null;
+  const mult = { k: 1e3, rb: 1e3, ribu: 1e3, m: 1e6, jt: 1e6, juta: 1e6, b: 1e9, miliar: 1e9, milyar: 1e9, t: 1e12, triliun: 1e12 }[m[2] || ""] || 1;
+  const n = Math.round(base * mult);
+  return n < 1e15 ? n : null;
+}
+
+// Sisa token sebuah akun: dari isian "Sisa token", atau dari teks Muse
+// seperti "0% used (1B tokens left)".
+function tokensLeft(q) {
+  if (!q) return null;
+  if (typeof q.extraLeft === "number" && Number.isFinite(q.extraLeft)) return q.extraLeft;
+  const m = String(q.extraValue || "").match(/([\d][\d.,]*)\s*([KMBT])?\s*tokens?\s*left/i);
+  return m ? parseTokens(m[1] + (m[2] || "")) : null;
+}
+
+function fmtTokens(n) {
+  const units = [[1e12, "triliun"], [1e9, "miliar"], [1e6, "juta"], [1e3, "ribu"]];
+  for (const [v, name] of units) {
+    if (n >= v) {
+      const x = n / v;
+      return `${x.toLocaleString("id-ID", { maximumFractionDigits: x < 10 ? 2 : x < 100 ? 1 : 0 })} ${name}`;
+    }
+  }
+  return Math.round(n).toLocaleString("id-ID");
+}
+
+function tokenLevel(n, max) {
+  if (n <= 0) return "none";
+  if (!(max > 0)) return "high";
+  return n / max >= 0.5 ? "high" : n / max >= 0.15 ? "mid" : "low";
+}
+
 function sorted() {
-  return data.accounts.slice().sort((a, b) => (b.pinned - a.pinned) || (a.createdMs - b.createdMs));
+  const base = data.accounts.slice().sort((a, b) => (b.pinned - a.pinned) || (a.createdMs - b.createdMs));
+  if (!sortMode) return base;
+  // Akun tanpa catatan token (atau bukan Muse) selalu di bawah.
+  const keyed = base.map((a, i) => ({ a, i, k: isMuse(a.url) ? tokensLeft(a.quota) : null }));
+  return keyed.sort((x, y) => {
+    if (x.k === null && y.k === null) return x.i - y.i;
+    if (x.k === null) return 1;
+    if (y.k === null) return -1;
+    return x.k !== y.k ? (sortMode === "asc" ? x.k - y.k : y.k - x.k) : x.i - y.i;
+  }).map((x) => x.a);
 }
 
 function visible() {
@@ -171,9 +228,9 @@ function visible() {
   });
 }
 
-function quotaHtml(a) {
+function quotaHtml(a, max = 0) {
   const q = a.quota;
-  if (!q || (q.planUsedPercent == null && !q.resetsAtMs && !q.extraValue)) {
+  if (!q || (q.planUsedPercent == null && !q.resetsAtMs && !q.extraValue && q.extraLeft == null)) {
     return isMuse(a.url) ? `<div class="q"><div class="q-sub">Kuota belum dicatat. Tekan “Catat kuota” setelah melihat halaman Usage di Muse.</div></div>` : "";
   }
   const p = q.planUsedPercent;
@@ -183,9 +240,15 @@ function quotaHtml(a) {
     <div class="q-line"><span>${esc(q.planLabel || "Kuota")}</span><span class="q-val ${lv}">${p == null ? "–" : p + "% terpakai"}</span></div>
     ${p == null ? "" : `<div class="bar ${lv}"><i style="width:${Math.max(2, p)}%"></i></div>`}
     ${q.resetsAtMs ? `<div class="q-sub ${resetPassed ? "ready" : ""}">${resetPassed ? "Sudah lewat waktu reset (" + esc(fmtDate(q.resetsAtMs)) + "), catat ulang kuotanya" : "Reset " + esc(fmtDate(q.resetsAtMs)) + " · " + esc(untilText(q.resetsAtMs))}</div>` : ""}
-    ${q.extraValue ? `<div class="q-sub">${esc(q.extraValue)}</div>` : ""}
+    ${tokenHtml(q, max)}
     ${q.updatedMs ? `<div class="q-sub">Dicatat ${esc(agoText(q.updatedMs))}</div>` : ""}
   </div>`;
+}
+
+function tokenHtml(q, max) {
+  const n = tokensLeft(q);
+  if (n == null) return q.extraValue ? `<div class="q-sub">${esc(q.extraValue)}</div>` : "";
+  return `<div class="q-tokens ${tokenLevel(n, max)}" title="${esc(Math.round(n).toLocaleString("id-ID"))} token"><span class="tok-dot"></span><b>${esc(n > 0 ? fmtTokens(n) : "0")}</b> token tersisa</div>`;
 }
 
 function render() {
@@ -203,11 +266,15 @@ function render() {
   const noted = muse.filter((a) => a.quota && a.quota.planUsedPercent != null);
   const low = noted.filter((a) => a.quota.planUsedPercent < 70).length;
   const ready = muse.filter((a) => a.quota && a.quota.resetsAtMs && a.quota.resetsAtMs <= now()).length;
+  const toks = muse.map((a) => tokensLeft(a.quota)).filter((n) => n != null);
+  const max = toks.reduce((m, n) => Math.max(m, n), 0);
+  $("sort").value = sortMode;
   $("summary").innerHTML = data.accounts.length
     ? `<div class="stat"><b>${data.accounts.length}</b><span>akun</span></div>
        <div class="stat"><b>${muse.length}</b><span>akun Muse</span></div>
        <div class="stat"><b>${low}</b><span>kuota masih longgar (&lt;70%)</span></div>
-       <div class="stat"><b>${ready}</b><span>sudah lewat waktu reset</span></div>`
+       <div class="stat"><b>${ready}</b><span>sudah lewat waktu reset</span></div>
+       ${toks.length ? `<div class="stat"><b>${esc(fmtTokens(toks.reduce((s, n) => s + n, 0)))}</b><span>total sisa token (${toks.length} akun${toks.some((n) => n <= 0) ? ", " + toks.filter((n) => n <= 0).length + " habis" : ""})</span></div>` : ""}`
     : "";
 
   const list = visible();
@@ -222,7 +289,7 @@ function render() {
           </div>
         </div>
         ${a.note ? `<div class="note">${esc(a.note)}</div>` : ""}
-        ${quotaHtml(a)}
+        ${quotaHtml(a, max)}
         <div class="card-actions">
           <a class="btn btn-sm btn-primary" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">Buka ↗</a>
           <button class="btn btn-sm" data-act="quota">Catat kuota</button>
@@ -307,7 +374,11 @@ function quotaDialog(acc) {
     </div>
     <div class="field"><label for="q-reset">Waktu reset</label><input type="datetime-local" id="q-reset" value="${q.resetsAtMs ? toLocalInput(q.resetsAtMs) : ""}" />
       <div class="small muted">Contoh dari Muse: “Weekly limit resets on Dec 21”.</div></div>
-    <div class="field"><label for="q-extra">Token tambahan (opsional)</label><input type="text" id="q-extra" maxlength="60" placeholder="0% used (1B tokens left)" value="${esc(q.extraValue || "")}" /></div>
+    <div class="row2">
+      <div class="field"><label for="q-left">Sisa token</label><input type="text" id="q-left" maxlength="30" placeholder="1B, 250M, 1,5 miliar" value="${q.extraLeft != null ? esc(q.extraLeft) : ""}" /></div>
+      <div class="field"><label for="q-extra">Teks token tambahan (opsional)</label><input type="text" id="q-extra" maxlength="60" placeholder="0% used (1B tokens left)" value="${esc(q.extraValue || "")}" /></div>
+    </div>
+    <div class="small muted">Sisa token dipakai untuk mengurutkan akun. Kalau dikosongkan, angkanya diambil dari teks seperti “(1B tokens left)”.</div>
     <div class="modal-actions"><button class="btn btn-ghost" id="m-clear">Kosongkan</button><button class="btn btn-ghost" id="m-cancel">Batal</button><button class="btn btn-primary" id="m-save">Simpan</button></div>`,
   (m) => {
     m.querySelector("#q-pct").focus();
@@ -319,7 +390,10 @@ function quotaDialog(acc) {
       if (pctRaw !== "" && !Number.isFinite(pct)) { toast("Persentase harus angka 0–100.", true); return; }
       const r = m.querySelector("#q-reset").value;
       const reset = r ? new Date(r).getTime() : null;
-      acc.quota = { planLabel: clamp(m.querySelector("#q-plan").value, 40), planUsedPercent: pct, resetsAtMs: Number.isFinite(reset) ? reset : null, extraValue: clamp(m.querySelector("#q-extra").value, 60), updatedMs: now() };
+      const leftRaw = m.querySelector("#q-left").value.trim();
+      const left = leftRaw === "" ? null : parseTokens(leftRaw);
+      if (leftRaw !== "" && left === null) { toast("Sisa token tidak terbaca. Contoh: 1B, 250M, 1,5 miliar, atau 1500000.", true); return; }
+      acc.quota = { planLabel: clamp(m.querySelector("#q-plan").value, 40), planUsedPercent: pct, resetsAtMs: Number.isFinite(reset) ? reset : null, extraValue: clamp(m.querySelector("#q-extra").value, 60), extraLeft: left, updatedMs: now() };
       closeModal();
       save();
     };
@@ -557,6 +631,11 @@ function bind() {
   $("btn-settings").onclick = settingsDialog;
   $("notice-close").onclick = () => { data.settings.hideNotice = true; save(false); };
   $("search").addEventListener("input", (e) => { query = e.target.value; render(); });
+  $("sort").addEventListener("change", (e) => {
+    sortMode = e.target.value;
+    try { localStorage.setItem("mm-web-sort", sortMode); } catch (_) { /* abaikan */ }
+    render();
+  });
   $("groups").onclick = (e) => { const b = e.target.closest("[data-group]"); if (b) { groupFilter = b.dataset.group; render(); } };
   $("grid").onclick = (e) => {
     const b = e.target.closest("[data-act]"); if (!b) return;

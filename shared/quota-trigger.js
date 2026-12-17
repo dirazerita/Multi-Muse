@@ -105,6 +105,26 @@
     if (topTot && topTot > 0 && topBal !== null) extraUsed = Math.max(0, Math.min(100, Math.round(((topTot - topBal) / topTot) * 100)));
     else if (topVal) { const mp = topVal.match(/(\d{1,3})\s*%/); if (mp) extraUsed = Math.max(0, Math.min(100, parseInt(mp[1], 10))); }
     const hasExtra = !!(topVal || (topTot && topTot > 0));
+    // Jumlah token. Teks Muse seperti "0% used (1.5B tokens left)" dibaca
+    // dulu; angka asli (topupBalance) dipakai bila cocok dengan teks itu,
+    // supaya satuan yang berbeda tidak salah tampil.
+    let labelLeft = null, labelApprox = false;
+    if (topVal) {
+      const ml = topVal.match(/([\d][\d.,]*)\s*([KMBT])?\s*tokens?\s*left/i);
+      if (ml) {
+        const base = parseFloat(ml[1].replace(/,/g, ''));
+        const mult = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 }[(ml[2] || '').toUpperCase()] || 1;
+        if (Number.isFinite(base)) { labelLeft = Math.round(base * mult); labelApprox = !!ml[2]; }
+      }
+    }
+    const fits = (n) => labelLeft === null || (labelLeft === 0 ? n === 0 : n >= labelLeft * 0.5 && n <= labelLeft * 2);
+    let left = null, leftApprox = false, total = null;
+    if (topBal !== null && topBal >= 0 && fits(topBal)) {
+      left = topBal;
+      if (topTot !== null && topTot >= topBal && topTot > 0) total = topTot;
+    } else if (labelLeft !== null) {
+      left = labelLeft; leftApprox = labelApprox;
+    }
     return {
       planLabel: str(s.usageRowLabel || s.usage_row_label) || tierName || (subType === 'PAID' ? 'Paid plan' : subType === 'FREE' ? 'Free plan' : 'Plan'),
       planValue: str(s.usageRowValueLabel || s.usage_row_value_label),
@@ -117,6 +137,9 @@
       extraValue: hasExtra ? topVal : '',
       extraSubtext: hasExtra ? str(s.topupRowFooter || s.topup_row_footer) : '',
       extraUsedPercent: hasExtra ? extraUsed : null,
+      extraLeft: hasExtra ? left : null,
+      extraTotal: hasExtra ? total : null,
+      extraLeftApprox: hasExtra && left !== null ? leftApprox : false,
     };
   };
 

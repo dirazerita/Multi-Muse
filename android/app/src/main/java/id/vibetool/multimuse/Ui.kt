@@ -152,7 +152,19 @@ fun quotaSummary(q: Quota?): String {
         q.planValue.isNotEmpty() -> q.planValue
         else -> "Kuota terbaca"
     }
-    return listOf(q.planLabel, main).filter { it.isNotEmpty() }.joinToString(" · ")
+    val tok = tokenInfo(q)?.let { t -> (if (t.approx && t.left > 0) "±" else "") + (if (t.left > 0) fmtTokens(t.left) else "0") + " token" } ?: ""
+    return listOf(q.planLabel, main, tok).filter { it.isNotEmpty() }.joinToString(" · ")
+}
+
+private val TokHigh = Color(0xFF3FD9C3)
+
+/** Warna jumlah token dibanding akun lain: banyak, sedang, sedikit/habis. */
+fun tokenColor(n: Double, max: Double): Color = when {
+    n <= 0 -> Bad
+    max <= 0 -> TokHigh
+    n / max >= 0.5 -> TokHigh
+    n / max >= 0.15 -> Warn
+    else -> Bad
 }
 
 private fun copyText(ctx: Context, label: String, text: String) {
@@ -359,7 +371,10 @@ private fun DrawerContent(app: AppController, onPick: (String) -> Unit, onDialog
     val groups = app.data.accounts.map { it.group }.filter { it.isNotEmpty() }.distinct().sorted()
     if (group.isNotEmpty() && group !in groups) group = ""
     val q = query.trim().lowercase()
-    val list = sortedAccounts(app.data.accounts).filter { a ->
+    val sortMode = app.data.settings.sortMode
+    val known = app.data.accounts.filter { isMuse(it.url) }.mapNotNull { tokenInfo(it.quota) }
+    val maxTok = known.maxOfOrNull { it.left } ?: 0.0
+    val list = sortByTokens(sortedAccounts(app.data.accounts), sortMode).filter { a ->
         (group.isEmpty() || a.group == group) &&
             (q.isEmpty() || a.label.lowercase().contains(q) || a.note.lowercase().contains(q) ||
                 a.group.lowercase().contains(q) || siteName(a.url).lowercase().contains(q))
@@ -396,6 +411,33 @@ private fun DrawerContent(app: AppController, onPick: (String) -> Unit, onDialog
             Text("AKUN & KUOTA", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             TextButton(onClick = { app.refreshQuota(null) }) { Text("⟳ Segarkan kuota", fontSize = 12.sp) }
         }
+        if (known.isNotEmpty()) {
+            val total = known.sumOf { it.left }
+            val empty = known.count { it.left <= 0 }
+            val approx = known.any { it.approx }
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Total ${if (approx) "±" else ""}${fmtTokens(total)} token" + (if (empty > 0) " · $empty habis" else ""),
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
+                var sortMenu by remember { mutableStateOf(false) }
+                Box {
+                    TextButton(onClick = { sortMenu = true }) {
+                        Text(SORT_MODES.firstOrNull { it.first == sortMode }?.second ?: "Urutan bawaan", fontSize = 12.sp)
+                        Text(" ▾", fontSize = 12.sp)
+                    }
+                    DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                        SORT_MODES.forEach { (m, label) ->
+                            DropdownMenuItem(
+                                text = { Text(if (m == sortMode) "✓ $label" else label) },
+                                onClick = { sortMenu = false; app.setSortMode(m) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
             if (list.isEmpty()) {
                 item {
@@ -411,6 +453,7 @@ private fun DrawerContent(app: AppController, onPick: (String) -> Unit, onDialog
                     active = a.id == app.activeId,
                     open = app.pool.isOpen(a.id),
                     refreshing = app.refreshing.contains(a.id),
+                    maxTokens = maxTok,
                     onClick = { onPick(a.id) },
                     onRefresh = { app.refreshQuota(a.id) },
                     onEdit = { onDialog(DialogState.EditAccount(a)) },
@@ -454,6 +497,7 @@ private fun AccountRow(
     active: Boolean,
     open: Boolean,
     refreshing: Boolean,
+    maxTokens: Double,
     onClick: () -> Unit,
     onRefresh: () -> Unit,
     onEdit: () -> Unit,
@@ -497,7 +541,7 @@ private fun AccountRow(
                 Text(a.note, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (muse) {
-                QuotaBlock(a.quota, refreshing, onRefresh)
+                QuotaBlock(a.quota, refreshing, maxTokens, onRefresh)
             } else {
                 Text(
                     (if (open) "Terbuka" else "Ketuk untuk membuka") + " · " + hostOf(a.url),
@@ -538,7 +582,7 @@ private fun Bar(percent: Int?, color: Color) {
 }
 
 @Composable
-private fun QuotaBlock(q: Quota?, refreshing: Boolean, onRefresh: () -> Unit) {
+private fun QuotaBlock(q: Quota?, refreshing: Boolean, maxTokens: Double, onRefresh: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (q == null || !q.hasData()) {
@@ -572,7 +616,23 @@ private fun QuotaBlock(q: Quota?, refreshing: Boolean, onRefresh: () -> Unit) {
             if (q.status == "error") add("gagal diperbarui")
         }
         Text(sub.joinToString(" · "), fontSize = 11.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (q.extraLabel.isNotEmpty() || q.extraValue.isNotEmpty()) {
+        val tok = tokenInfo(q)
+        if (tok != null) {
+            val c = tokenColor(tok.left, maxTokens)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(c))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    (if (tok.approx && tok.left > 0) "±" else "") + (if (tok.left > 0) fmtTokens(tok.left) else "0"),
+                    fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c,
+                )
+                Text(
+                    " token tersisa" + (tok.total?.let { " dari ${fmtTokens(it)}" } ?: ""),
+                    fontSize = 12.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (q.extraUsedPercent != null) Bar(q.extraUsedPercent, levelColor(q.extraUsedPercent))
+        } else if (q.extraLabel.isNotEmpty() || q.extraValue.isNotEmpty()) {
             Text(
                 listOf(q.extraLabel, q.extraValue).filter { it.isNotEmpty() }.joinToString(": "),
                 fontSize = 11.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis,

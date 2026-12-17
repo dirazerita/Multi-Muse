@@ -2,6 +2,12 @@
 
 Dibuat Oleh **Harindra Darmawan** · By **Vibetool.Id**
 
+### Baru di v0.3.1
+- **Jumlah token tiap akun** tampil jelas di daftar akun, misalnya "1 miliar token tersisa". Warnanya membandingkan akun dengan akun lain: hijau untuk yang banyak, kuning untuk yang sedang, merah untuk yang sedikit atau habis. Arahkan kursor untuk melihat angka persisnya.
+- **Total token semua akun** di atas daftar, beserta jumlah akun yang tokennya habis.
+- **Urutkan akun menurut token**: pilih "Token terbanyak" atau "Token tersedikit" di atas daftar. Berlaku di Windows, Android dan web (di web, sisa token dicatat sendiri).
+- Bilah atas ikut menampilkan sisa token akun yang sedang dibuka.
+
 ### Baru di v0.3.0
 - **Versi Android** (Kotlin + Jetpack Compose): sesi terpisah per akun, kuota Muse, grup, kartu teks, cadangan. Kode sumbernya di folder `android/` dan bisa dibuka di Android Studio.
 - **Versi web** untuk hosting sendiri: dasbor akun, kuota yang dicatat manual dengan hitung mundur reset, tautan cepat, kartu teks, cadangan, dan sinkron PHP opsional.

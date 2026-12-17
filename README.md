@@ -33,6 +33,7 @@ Multi-Muse adalah implementasi tersendiri yang terinspirasi dari [muse-switcher]
 - **Banyak akun, sesi terpisah**: tiap akun punya folder profil WebView2 sendiri.
 - **Situs AI lain**: saat menambah akun, pilih Muse, ChatGPT, Gemini, Claude, Grok, Perplexity, Copilot, DeepSeek, Qwen, Kimi, Manus, Genspark, Poe, Meta AI, atau alamat https lain.
 - **Kuota Muse terlihat langsung** di bawah nama akun (persen paket, waktu reset, token tambahan) dan di bilah atas, diperbarui berkala atau lewat **⟳**.
+- **Jumlah token per akun** ("1 miliar token tersisa") dengan warna hijau/kuning/merah dibanding akun lain, total token semua akun, dan pilihan urutan **Token terbanyak** / **Token tersedikit**.
 - **Layar bagi**: dua akun berdampingan, lebar bisa diseret, kiri/kanan bisa ditukar (**Ctrl+\\**).
 - **Grup akun**: saring daftar per grup, dan tidurkan satu grup sekaligus untuk menghemat memori.
 - **Tidurkan otomatis** akun yang tidak dipakai setelah 15/30/60/120 menit (login tetap tersimpan).
@@ -51,7 +52,7 @@ Pintasan keyboard berlaku saat fokus ada di panel Multi-Muse (bukan di dalam hal
 
 - Proyek Gradle standar di folder `android/`: buka folder itu lewat **Android Studio → Open**, tunggu sinkron Gradle, lalu **Run**.
 - Banyak akun dengan **profil WebView terpisah** per akun (fitur Multi-Profile dari AndroidX WebKit). Bila WebView perangkat belum mendukungnya, aplikasi memberi tahu dan semua akun memakai satu sesi; perbarui "Android System WebView" di Play Store untuk mengaktifkannya.
-- Kuota Muse dibaca dengan skrip yang sama dengan versi Windows dan tampil di daftar akun serta bilah atas.
+- Kuota Muse dibaca dengan skrip yang sama dengan versi Windows dan tampil di daftar akun serta bilah atas, termasuk jumlah token per akun, total token dan urutan menurut token.
 - Situs AI lain, grup, warna, catatan, sematkan, kartu teks (salin), hapus data login per akun, unggah file di halaman, cadangan dengan format yang sama.
 - APK debug untuk dicoba langsung ada di Releases. Android akan meminta izin "instal dari sumber tidak dikenal".
 
