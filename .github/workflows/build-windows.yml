@@ -86,6 +86,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -96,8 +98,13 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Check shared quota script
+        run: |
+          # Salinan skrip kuota di ANDROID harus sama dengan shared/ (dipakai Windows).
+          cmp shared/quota-trigger.js ANDROID/app/src/main/assets/quota-trigger.js
+
       - name: Build debug APK
-        working-directory: android
+        working-directory: ANDROID
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
@@ -106,8 +113,39 @@ jobs:
         run: |
           ver=$(node -p "require('./src-tauri/tauri.conf.json').version")
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/Multi-Muse-$ver-Android-debug.apk"
+          cp ANDROID/app/build/outputs/apk/debug/app-debug.apk "dist/Multi-Muse-$ver-Android-debug.apk"
           ls -l dist
+
+      # Simpan APK terbaru di folder ANDROID/APK pada branch utama, hanya bila
+      # kode Android berubah sejak APK yang tersimpan. Push dengan GITHUB_TOKEN
+      # tidak memicu workflow lagi.
+      - name: Save APK to ANDROID/APK
+        if: github.event_name == 'push' && github.ref == 'refs/heads/claude/project-thread-nghg4u'
+        run: |
+          ver=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          src=$(git ls-tree -r HEAD ANDROID | grep -v -E '\sANDROID/APK/' | git hash-object --stdin)
+          old=$(sed -n 's/^Sumber: //p' ANDROID/APK/INFO.txt 2>/dev/null || true)
+          if [ "$src" = "$old" ]; then echo "APK sudah sesuai kode, dilewati"; exit 0; fi
+          rm -f ANDROID/APK/*.apk
+          mkdir -p ANDROID/APK
+          cp ANDROID/app/build/outputs/apk/debug/app-debug.apk "ANDROID/APK/Multi-Muse-$ver-Android-debug.apk"
+          {
+            echo "Multi-Muse Android $ver (debug)"
+            echo "Dibuat Oleh Harindra Darmawan · By Vibetool.Id"
+            echo "Commit: ${GITHUB_SHA}"
+            echo "Dibangun: $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo "SHA256: $(sha256sum "ANDROID/APK/Multi-Muse-$ver-Android-debug.apk" | cut -d' ' -f1)"
+            echo "Sumber: $src"
+          } > ANDROID/APK/INFO.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A ANDROID/APK
+          git commit -m "APK Android $ver dari ${GITHUB_SHA::7} [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4

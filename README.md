@@ -24,9 +24,9 @@ Multi-Muse adalah implementasi tersendiri yang terinspirasi dari [muse-switcher]
 | Versi | Folder | Isi |
 | --- | --- | --- |
 | Windows | `src-tauri/`, `ui/` | Aplikasi Rust (Tauri 2 + WebView2), MSI dan portable |
-| Android | `android/` | Proyek Android Studio (Kotlin + Jetpack Compose) |
+| Android | `ANDROID/` | Proyek Android Studio (Kotlin + Jetpack Compose) dan APK siap pasang di `ANDROID/APK/` |
 | Web | `web/` | Dasbor statis + sinkron PHP opsional untuk hosting sendiri |
-| Bersama | `shared/` | Skrip pembaca kuota Muse yang dipakai Windows dan Android |
+| Bersama | `shared/` | Skrip pembaca kuota Muse (salinannya ada di `ANDROID/app/src/main/assets/`) |
 
 ## Fitur versi Windows
 
@@ -51,11 +51,12 @@ Pintasan keyboard berlaku saat fokus ada di panel Multi-Muse (bukan di dalam hal
 
 ## Fitur versi Android
 
-- Proyek Gradle standar di folder `android/`: buka folder itu lewat **Android Studio → Open**, tunggu sinkron Gradle, lalu **Run**.
+- Proyek Gradle standar di folder `ANDROID/`, berdiri sendiri tanpa file dari luar folder itu: buka folder itu lewat **Android Studio → File → Open**, tunggu sinkron Gradle, lalu **Run**. Panduan lengkap ada di `ANDROID/BACA-SAYA.md`.
+- APK terbaru yang siap dipasang ada di `ANDROID/APK/`, diperbarui otomatis setiap kode Android berubah.
 - Banyak akun dengan **profil WebView terpisah** per akun (fitur Multi-Profile dari AndroidX WebKit). Bila WebView perangkat belum mendukungnya, aplikasi memberi tahu dan semua akun memakai satu sesi; perbarui "Android System WebView" di Play Store untuk mengaktifkannya.
 - Kuota Muse dibaca dengan skrip yang sama dengan versi Windows dan tampil di daftar akun serta bilah atas, termasuk jumlah token per akun, total token dan urutan menurut token.
 - Situs AI lain, grup, warna, catatan, sematkan, kartu teks (salin), hapus data login per akun, unggah file di halaman, cadangan dengan format yang sama.
-- APK debug untuk dicoba langsung ada di Releases. Android akan meminta izin "instal dari sumber tidak dikenal".
+- APK juga dilampirkan di Releases. Android akan meminta izin "instal dari sumber tidak dikenal".
 
 ## Versi web
 
@@ -110,15 +111,15 @@ Hasil:
 - `src-tauri/target/release/Multi-Muse.exe` (aplikasi; taruh file `portable.flag` di sampingnya untuk mode portable)
 - `src-tauri/target/release/bundle/msi/*.msi`
 
-Android: buka folder `android/` di Android Studio (versi terbaru, JDK 17 bawaan Android Studio), atau dari terminal:
+Android: buka folder `ANDROID/` di Android Studio (versi terbaru, JDK 17 bawaan Android Studio), atau dari terminal:
 
 ```bash
-cd android
+cd ANDROID
 ./gradlew assembleDebug
-# hasil: android/app/build/outputs/apk/debug/app-debug.apk
+# hasil: ANDROID/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-GitHub Actions (`.github/workflows/build-windows.yml`) membangun MSI, zip portable, APK Android dan zip web di setiap push, dan melampirkannya ke Release saat rilis dengan tag `v*` diterbitkan.
+GitHub Actions (`.github/workflows/build-windows.yml`) membangun MSI, zip portable, APK Android dan zip web di setiap push, menyimpan APK terbaru ke `ANDROID/APK/`, dan melampirkan semuanya ke Release saat rilis dengan tag `v*` diterbitkan. Skrip `shared/quota-trigger.js` dan salinannya di `ANDROID/app/src/main/assets/` harus sama; build Android memeriksanya.
 
 ## Struktur
 
@@ -130,8 +131,10 @@ src-tauri/        aplikasi Rust (Tauri 2)
   src/quota.rs    pembacaan kuota Muse
   src/inject.rs   mengisi teks ke kolom chat
 ui/               panel pengelola (HTML/CSS/JS tanpa build step)
-shared/           skrip kuota bersama (Windows dan Android)
-android/          proyek Android Studio (Kotlin + Jetpack Compose)
+shared/           skrip kuota bersama (Windows; salinannya dipakai Android)
+ANDROID/          proyek Android Studio (Kotlin + Jetpack Compose)
+  APK/            APK siap pasang dan INFO.txt
+  app/            modul aplikasi (kode di src/main/java/id/vibetool/multimuse)
 web/              dasbor web + api.php sinkron opsional
 packaging/        catatan rilis dan berkas portable
 ```

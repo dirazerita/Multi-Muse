@@ -2,6 +2,10 @@
 
 Dibuat Oleh **Harindra Darmawan** · By **Vibetool.Id**
 
+### Baru di v0.3.3
+- **Folder `ANDROID`** berisi seluruh kode sumber Android dan APK siap pasang di `ANDROID/APK/`. Folder ini bisa langsung dibuka di Android Studio (File → Open) tanpa file dari luar folder.
+- APK Android sekarang ditandatangani dengan kunci debug tetap milik proyek, jadi versi berikutnya bisa dipasang langsung di atas versi lama. **Sekali ini saja**, hapus dulu Multi-Muse versi lama dari HP sebelum memasang v0.3.3 (data login di HP ikut terhapus; simpan cadangan akun dulu lewat Pengaturan → Cadangan → Simpan).
+
 ### Baru di v0.3.2
 - **Semua akun bernomor**, bukan hanya 1 sampai 9. Nomornya tetap sama saat daftar dicari, difilter grup atau diurutkan menurut token, jadi akun mudah dikenali. Ctrl+1 sampai Ctrl+9 membuka akun nomor 1 sampai 9.
 - **Jumlah akun** tampil di samping "Akun & kuota", misalnya "15 akun", atau "7 dari 15 akun" saat daftar difilter. Berlaku juga di Android dan web.
@@ -13,7 +17,7 @@ Dibuat Oleh **Harindra Darmawan** · By **Vibetool.Id**
 - Bilah atas ikut menampilkan sisa token akun yang sedang dibuka.
 
 ### Baru di v0.3.0
-- **Versi Android** (Kotlin + Jetpack Compose): sesi terpisah per akun, kuota Muse, grup, kartu teks, cadangan. Kode sumbernya di folder `android/` dan bisa dibuka di Android Studio.
+- **Versi Android** (Kotlin + Jetpack Compose): sesi terpisah per akun, kuota Muse, grup, kartu teks, cadangan. Kode sumbernya di folder `ANDROID/` dan bisa dibuka di Android Studio.
 - **Versi web** untuk hosting sendiri: dasbor akun, kuota yang dicatat manual dengan hitung mundur reset, tautan cepat, kartu teks, cadangan, dan sinkron PHP opsional.
 - **Windows**: akun untuk situs AI lain (ChatGPT, Gemini, Claude, Grok, Perplexity, DeepSeek, Qwen dan lainnya), layar bagi dua akun, grup akun, tidurkan akun otomatis, kunci PIN, kartu teks, kirim teks ke beberapa akun (kirim otomatis harus dicentang sendiri), mode mini selalu di atas, palet perintah Ctrl+K, cadangan/pulihkan, tema terang.
 
