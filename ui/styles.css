@@ -184,6 +184,7 @@ button { font: inherit; color: inherit; }
 .q-msg { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
 .q-msg.login { color: #ffc861; }
 .q-msg.err { color: #ff8aa0; }
+.q-err { color: #ff8aa0; font-size: 11px; line-height: 1.35; margin-top: 3px; white-space: normal; overflow-wrap: anywhere; }
 .q-refresh { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; padding: 0 4px; border-radius: 5px; line-height: 16px; flex: none; }
 .q-refresh:hover { background: #2a2f48; color: var(--text); }
 .q-refresh.spin { animation: spin 1s linear infinite; pointer-events: none; color: var(--accent-2); }

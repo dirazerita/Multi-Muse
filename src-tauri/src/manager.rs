@@ -73,6 +73,19 @@ struct QuotaJob {
   force: bool,
   not_before: i64,
   retry_at: Option<i64>,
+  /// Jumlah kegagalan berturut-turut, untuk jeda coba ulang.
+  errors: u32,
+}
+
+/// Jeda coba ulang setelah gagal: cepat dulu (gangguan sesaat biasanya
+/// sudah hilang), lalu makin jarang.
+fn error_retry_ms(errors: u32) -> i64 {
+  match errors {
+    0 | 1 => 20_000,
+    2 => 60_000,
+    3 => 120_000,
+    _ => 300_000,
+  }
 }
 
 struct Inner {
@@ -594,11 +607,12 @@ impl AppManager {
         continue;
       }
       let now = store::now_ms();
-      let finish = |st: &mut Inner, retry: Option<i64>| {
+      let finish = |st: &mut Inner, retry: Option<i64>, failed: bool| {
         if let Some(job) = st.jobs.get_mut(&acc_id) {
           job.waiting_since = None;
           job.last_ms = now;
-          job.retry_at = retry;
+          job.errors = if failed { job.errors.saturating_add(1) } else { 0 };
+          job.retry_at = if failed { Some(now + error_retry_ms(job.errors)) } else { retry };
         }
       };
       match outcome {
@@ -611,7 +625,7 @@ impl AppManager {
           }
         }
         ReadOutcome::Ok(q) => {
-          finish(&mut st, None);
+          finish(&mut st, None, false);
           if let Some(a) = st.store.accounts.iter_mut().find(|a| a.id == acc_id) {
             a.quota = Some(q);
           }
@@ -619,7 +633,7 @@ impl AppManager {
         }
         ReadOutcome::Login => {
           // Coba lagi lebih cepat: pengguna mungkin sedang login.
-          finish(&mut st, Some(now + 60_000));
+          finish(&mut st, Some(now + 60_000), false);
           if let Some(a) = st.store.accounts.iter_mut().find(|a| a.id == acc_id) {
             let mut q = a.quota.clone().unwrap_or_default();
             q.status = "login".into();
@@ -630,11 +644,16 @@ impl AppManager {
           Self::save_locked(&mut st);
         }
         ReadOutcome::Error(msg) => {
-          finish(&mut st, Some(now + 120_000));
+          finish(&mut st, None, true);
+          let errors = st.jobs.get(&acc_id).map_or(1, |j| j.errors);
           if let Some(a) = st.store.accounts.iter_mut().find(|a| a.id == acc_id) {
             let mut q = a.quota.clone().unwrap_or_default();
-            q.status = "error".into();
-            q.message = msg;
+            // Kegagalan pertama setelah data terbaca baik tidak ditandai merah:
+            // biasanya gangguan sesaat dan dicoba lagi 20 detik kemudian.
+            if !(errors < 2 && q.status == "ok") {
+              q.status = "error".into();
+              q.message = msg;
+            }
             q.checked_ms = now;
             a.quota = Some(q);
           }

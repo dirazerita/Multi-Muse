@@ -14,7 +14,6 @@
   const PRELOAD_RE = /\.A\((\d+)\)\.then\(\(\{preloadHatchSettingsData\b/;
   const FALLBACK_ID = '40e0249eeae158685b6a8d0c3b203f53dd4f2c7d63';
   const LS_KEY = '__mm_sub_action_id';
-  const scanned = W.__mmScanned || (W.__mmScanned = new Set());
 
   const getTp = () => {
     const g = globalThis.TURBOPACK;
@@ -29,6 +28,7 @@
   };
 
   const scanScripts = async () => {
+    const scanned = W.__mmScanned || (W.__mmScanned = new Set());
     let pre = null;
     for (const sc of Array.from(document.querySelectorAll('script[src*="/_next/static/"]'))) {
       if (!sc.src || scanned.has(sc.src)) continue;
@@ -166,40 +166,69 @@
 
   const AUTH_RE = /\b(401|403)\b|unauthenticated|unauthorized|authentication required|not logged in|login required|checkpoint/i;
 
+  const errText = (e) => String((e && (e.message || e)) || 'error').slice(0, 120);
+
   (async () => {
     try {
       const tp = getTp();
-      let aid = null;
+      const callServer = getCallServer(tp);
+      let sub = null, lastErr = '', auth = false;
+      const tried = new Set();
+
+      // Satu percobaan dengan satu id: lewat callServer milik halaman, lalu
+      // permintaan langsung bila cara pertama gagal.
+      const tryId = async (id) => {
+        tried.add(id);
+        if (callServer) {
+          try {
+            const f = findSub(await callServer(id, [{ includeAgreement: true }]), 0);
+            if (f) return f;
+          } catch (e) { lastErr = errText(e); }
+        }
+        try {
+          const r = await fetch(location.pathname || '/', {
+            method: 'POST', credentials: 'include', cache: 'no-store',
+            headers: { 'Accept': 'text/x-component', 'Next-Action': id, 'Content-Type': 'text/plain;charset=UTF-8' },
+            body: JSON.stringify([{ includeAgreement: true }]),
+          });
+          if (r.status === 401 || r.status === 403) { auth = true; lastErr = 'HTTP ' + r.status; return null; }
+          if (!r.ok) { lastErr = 'HTTP ' + r.status; return null; }
+          const f = parseRsc(await r.text());
+          if (!f) lastErr = 'Data kuota tidak ditemukan';
+          return f;
+        } catch (e) { lastErr = errText(e); return null; }
+      };
+
+      let aid = null, fresh = false;
       try { aid = localStorage.getItem(LS_KEY); } catch (_) {}
-      if (!aid) aid = await findActionId(tp);
+      if (!aid) { aid = await findActionId(tp); fresh = true; }
       const ids = [];
       if (aid) ids.push(aid);
       if (!ids.includes(FALLBACK_ID)) ids.push(FALLBACK_ID);
-      let sub = null, lastErr = '';
-      const callServer = getCallServer(tp);
       for (const id of ids) {
-        try {
-          if (callServer) {
-            const res = await callServer(id, [{ includeAgreement: true }]);
-            sub = findSub(res, 0);
-          } else {
-            const r = await fetch(location.pathname || '/', {
-              method: 'POST', credentials: 'include', cache: 'no-store',
-              headers: { 'Accept': 'text/x-component', 'Next-Action': id, 'Content-Type': 'text/plain;charset=UTF-8' },
-              body: JSON.stringify([{ includeAgreement: true }]),
-            });
-            if (r.status === 401 || r.status === 403) { lastErr = 'HTTP ' + r.status; break; }
-            sub = parseRsc(await r.text());
-          }
-        } catch (e) { lastErr = String((e && (e.message || e)) || 'error'); }
+        sub = await tryId(id);
         if (sub) { try { localStorage.setItem(LS_KEY, id); } catch (_) {} break; }
-        if (id === aid) { try { localStorage.removeItem(LS_KEY); } catch (_) {} }
+        if (auth) break;
+      }
+      // Id yang tersimpan bisa usang setelah Muse diperbarui: cari ulang
+      // dari skrip halaman dan coba sekali lagi dalam putaran yang sama.
+      if (!sub && !auth) {
+        try { localStorage.removeItem(LS_KEY); } catch (_) {}
+        if (!fresh) {
+          W.__mmScanned = new Set();
+          W.__mmPreloaded = false;
+          const again = await findActionId(tp);
+          if (again && !tried.has(again)) {
+            sub = await tryId(again);
+            if (sub) { try { localStorage.setItem(LS_KEY, again); } catch (_) {} }
+          }
+        }
       }
       if (sub) W.__mmQuota = { state: 'ok', ts: now(), detail: mapSub(sub) };
-      else if (AUTH_RE.test(lastErr) || looksLoggedOut()) W.__mmQuota = { state: 'login', ts: now() };
+      else if (auth || AUTH_RE.test(lastErr) || looksLoggedOut()) W.__mmQuota = { state: 'login', ts: now() };
       else W.__mmQuota = { state: 'error', ts: now(), message: (lastErr || 'Data kuota tidak ditemukan').slice(0, 140) };
     } catch (e) {
-      W.__mmQuota = { state: 'error', ts: now(), message: String((e && (e.message || e)) || 'error').slice(0, 140) };
+      W.__mmQuota = { state: 'error', ts: now(), message: errText(e) };
     } finally {
       W.__mmQuotaBusy = 0;
     }

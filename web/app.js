@@ -2,7 +2,7 @@
 // Dibuat Oleh Harindra Darmawan · By Vibetool.Id
 "use strict";
 
-const VERSION = "0.3.3";
+const VERSION = "0.3.4";
 const KEY = "multi-muse-web";
 const COLORS = ["#7c5cff", "#00c2a8", "#ff6b6b", "#ffb020", "#3aa0ff", "#e056fd", "#2ecc71", "#ff7f50", "#a0a7c4", "#1abc9c"];
 const SITES = [

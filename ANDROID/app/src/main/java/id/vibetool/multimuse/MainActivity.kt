@@ -106,6 +106,9 @@ class AppController(private val activity: MainActivity) {
 
     private val nextQuotaAt = HashMap<String, Long>()
 
+    /** Jumlah kegagalan baca kuota berturut-turut per akun, untuk jeda coba ulang. */
+    private val quotaErrors = mutableMapOf<String, Int>()
+
     val pool = WebPool(
         activity,
         onPageChanged = { tick++ },
@@ -291,18 +294,35 @@ class AppController(private val activity: MainActivity) {
             val acc = account(id) ?: return@launch
             when (outcome) {
                 is ReadOutcome.Ok -> {
+                    quotaErrors.remove(id)
                     setQuota(id, outcome.quota)
                     nextQuotaAt[id] = if (interval <= 0) Long.MAX_VALUE else t + interval * 60_000L
                 }
                 ReadOutcome.Login -> {
+                    quotaErrors.remove(id)
                     setQuota(id, (acc.quota ?: Quota()).copy(status = "login", message = "", checkedMs = t))
                     nextQuotaAt[id] = t + 60_000
                 }
                 ReadOutcome.NotReady, ReadOutcome.Pending -> nextQuotaAt[id] = t + 4_000
                 is ReadOutcome.Error -> {
                     val timeout = outcome.message.startsWith("Waktu habis")
-                    setQuota(id, (acc.quota ?: Quota()).copy(status = "error", message = outcome.message, checkedMs = t))
-                    nextQuotaAt[id] = t + if (timeout) 15_000 else 120_000
+                    val errors = (quotaErrors[id] ?: 0) + 1
+                    quotaErrors[id] = errors
+                    val old = acc.quota ?: Quota()
+                    // Kegagalan pertama setelah data terbaca baik tidak ditandai merah:
+                    // biasanya gangguan sesaat dan dicoba lagi 20 detik kemudian.
+                    setQuota(
+                        id,
+                        if (errors < 2 && old.status == "ok" && old.hasData()) old.copy(checkedMs = t)
+                        else old.copy(status = "error", message = outcome.message, checkedMs = t),
+                    )
+                    nextQuotaAt[id] = t + when {
+                        timeout -> 15_000L
+                        errors <= 1 -> 20_000L
+                        errors == 2 -> 60_000L
+                        errors == 3 -> 120_000L
+                        else -> 300_000L
+                    }
                 }
             }
         }

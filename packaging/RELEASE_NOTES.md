@@ -2,6 +2,10 @@
 
 Dibuat Oleh **Harindra Darmawan** · By **Vibetool.Id**
 
+### Baru di v0.3.4
+- **Pesan "gagal diperbarui" di kuota sekarang dijelaskan**: tampil utuh di kartu akun beserta penyebabnya (misalnya koneksi ke Muse terputus atau server Muse sedang bermasalah) dan kapan data terakhir terbaca. Arahkan kursor untuk melihat pesan aslinya.
+- **Pembacaan kuota lebih tahan gangguan**: bila Muse baru diperbarui, Multi-Muse langsung mencari ulang cara membaca kuota dalam percobaan yang sama. Gangguan sesaat tidak langsung ditandai merah, dan kuota dicoba lagi setelah 20 detik, lalu makin jarang bila masih gagal. Berlaku di Windows dan Android.
+
 ### Baru di v0.3.3
 - **Folder `ANDROID`** berisi seluruh kode sumber Android dan APK siap pasang di `ANDROID/APK/`. Folder ini bisa langsung dibuka di Android Studio (File → Open) tanpa file dari luar folder.
 - APK Android sekarang ditandatangani dengan kunci debug tetap milik proyek, jadi versi berikutnya bisa dipasang langsung di atas versi lama. **Sekali ini saja**, hapus dulu Multi-Muse versi lama dari HP sebelum memasang v0.3.3 (data login di HP ikut terhapus; simpan cadangan akun dulu lewat Pengaturan → Cadangan → Simpan).

@@ -122,6 +122,21 @@ fun parseColor(hex: String): Color =
 
 private val dateFmt get() = SimpleDateFormat("d MMM, HH:mm", Locale("id", "ID"))
 
+/** Penjelasan singkat dari pesan galat pembaca kuota (sama dengan versi Windows). */
+fun quotaErrorText(msg: String): String {
+    val m = msg.trim()
+    return when {
+        Regex("failed to fetch|networkerror|load failed|network|internet|ERR_", RegexOption.IGNORE_CASE).containsMatchIn(m) -> "koneksi ke Muse terputus."
+        Regex("HTTP 5\\d\\d").containsMatchIn(m) -> "server Muse sedang bermasalah ($m)."
+        Regex("HTTP 4\\d\\d").containsMatchIn(m) -> "Muse menolak permintaan kuota ($m)."
+        Regex("tidak ditemukan|kosong", RegexOption.IGNORE_CASE).containsMatchIn(m) -> "Muse tidak mengirim data kuota."
+        Regex("server action|unexpected response|failed to find", RegexOption.IGNORE_CASE).containsMatchIn(m) -> "Muse baru diperbarui."
+        m.startsWith("Waktu habis") -> "halaman Muse lambat menjawab."
+        m.isEmpty() -> "sebabnya tidak diketahui."
+        else -> if (m.endsWith(".")) m else "$m."
+    }
+}
+
 fun agoText(ms: Long): String {
     val s = (System.currentTimeMillis() - ms) / 1000
     return when {
@@ -616,6 +631,9 @@ private fun QuotaBlock(q: Quota?, refreshing: Boolean, maxTokens: Double, onRefr
                 Text(msg, fontSize = 11.5.sp, color = color, modifier = Modifier.weight(1f))
                 RefreshLink(refreshing, onRefresh)
             }
+            if (q?.status == "error" && !refreshing) {
+                Text("Penyebab: ${quotaErrorText(q.message)} Tekan ⟳ untuk mencoba lagi.", fontSize = 11.sp, color = Bad)
+            }
             return@Column
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -633,9 +651,11 @@ private fun QuotaBlock(q: Quota?, refreshing: Boolean, maxTokens: Double, onRefr
             q.resetsAtMs?.let { add("Reset ${dateFmt.format(Date(it))}") } ?: q.planSubtext.takeIf { it.isNotEmpty() }?.let { add(it) }
             add(agoText(q.updatedMs))
             if (q.status == "login") add("perlu login ulang")
-            if (q.status == "error") add("gagal diperbarui")
         }
         Text(sub.joinToString(" · "), fontSize = 11.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (q.status == "error" && !refreshing) {
+            Text("Gagal diperbarui: ${quotaErrorText(q.message)} Dicoba lagi otomatis, atau tekan ⟳.", fontSize = 11.sp, color = Bad)
+        }
         val tok = tokenInfo(q)
         if (tok != null) {
             val c = tokenColor(tok.left, maxTokens)

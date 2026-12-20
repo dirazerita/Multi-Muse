@@ -70,6 +70,17 @@ function fmtDate(ms) {
   return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 
+// Penjelasan singkat dari pesan galat pembaca kuota.
+function quotaErrorText(msg) {
+  const m = String(msg || "").trim();
+  if (/failed to fetch|networkerror|load failed|network|internet|ERR_/i.test(m)) return "koneksi ke Muse terputus.";
+  if (/HTTP 5\d\d/.test(m)) return `server Muse sedang bermasalah (${m}).`;
+  if (/HTTP 4\d\d/.test(m)) return `Muse menolak permintaan kuota (${m}).`;
+  if (/tidak ditemukan|kosong/i.test(m)) return "Muse tidak mengirim data kuota.";
+  if (/server action|unexpected response|failed to find/i.test(m)) return "Muse baru diperbarui.";
+  return m ? `${m}.`.replace(/\.\.$/, ".") : "sebabnya tidak diketahui.";
+}
+
 function fmtAgo(ms) {
   if (!ms) return "";
   const diff = Math.max(0, Date.now() - ms);
@@ -185,6 +196,7 @@ function quotaHtml(a, max = 0) {
   const q = a.quota;
   const live = state.openIds.includes(a.id);
   const busy = (state.refreshingIds || []).includes(a.id);
+  const retryHint = live ? "Dicoba lagi otomatis, atau tekan ⟳." : "Tekan ⟳ untuk mencoba lagi.";
   const btn = `<button class="q-refresh ${busy ? "spin" : ""}" data-refresh="${esc(a.id)}" title="${live ? "Baca ulang kuota akun ini" : "Muat akun ini di latar untuk membaca kuotanya"}">⟳</button>`;
 
   if (!hasNumbers(q)) {
@@ -194,7 +206,8 @@ function quotaHtml(a, max = 0) {
     else if (q && q.status === "error") { msg = "Kuota belum terbaca."; cls = "err"; }
     else msg = live ? "Menunggu halaman Muse siap…" : "Kuota belum diketahui.";
     const title = q && q.status === "error" && q.message ? ` title="${esc(q.message)}"` : "";
-    return `<div class="quota"><div class="q-line"><span class="q-msg ${cls}"${title}>${esc(msg)}</span><span style="flex:1"></span>${btn}</div></div>`;
+    const why = q && q.status === "error" && !busy ? `<div class="q-err">Penyebab: ${esc(quotaErrorText(q.message))} ${esc(retryHint)}</div>` : "";
+    return `<div class="quota"><div class="q-line"><span class="q-msg ${cls}"${title}>${esc(msg)}</span><span style="flex:1"></span>${btn}</div>${why}</div>`;
   }
 
   const v = planValue(q);
@@ -202,8 +215,8 @@ function quotaHtml(a, max = 0) {
   const reset = resetText(q);
   if (reset) sub.push(esc(reset));
   if (q.status === "login") sub.push('<span class="q-msg login">perlu login ulang</span>');
-  else if (q.status === "error") sub.push(`<span class="q-msg err" title="${esc(q.message || "")}">gagal diperbarui</span>`);
   else if (busy) sub.push("memperbarui…");
+  else if (q.status === "error") { /* dijelaskan di baris .q-err di bawah */ }
   else sub.push(esc(fmtAgo(q.updatedMs)));
 
   let extra = "";
@@ -225,6 +238,7 @@ function quotaHtml(a, max = 0) {
         <span class="q-val ${v.cls}">${esc(v.text)}</span>${btn}</div>
       ${planBar(q)}
       <div class="q-sub">${sub.join('<span class="sep">·</span>')}</div>
+      ${q.status === "error" && !busy ? `<div class="q-err" title="${esc((q.message ? "Pesan asli: " + q.message + "\n" : "") + retryHint)}">Gagal diperbarui: ${esc(quotaErrorText(q.message))}${q.updatedMs ? ` Data terakhir: ${esc(fmtAgo(q.updatedMs))}.` : ""}</div>` : ""}
     </div>
     ${extra}
   </div>`;
