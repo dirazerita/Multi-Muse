@@ -20,15 +20,13 @@ android {
         // Kunci tetap milik proyek ini, supaya APK dari Android Studio dan
         // dari GitHub selalu bisa saling memperbarui di HP yang sama.
         // Hanya untuk dipasang sendiri, bukan untuk Google Play.
-        // Tanda tangan v1 + v2 + v3 agar diterima installer bawaan HP
-        // (Xiaomi, Realme, OPPO, Vivo, Samsung).
+        // Skema tanda tangan v2 + v3 (v1 dilewati AGP karena minSdk 26).
         getByName("debug") {
             storeFile = file("multi-muse-debug.keystore")
             storeType = "pkcs12"
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
-            enableV1Signing = true
             enableV2Signing = true
             enableV3Signing = true
         }

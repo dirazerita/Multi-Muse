@@ -54,7 +54,7 @@ Bisa juga menyalin file `.apk` dari folder `APK/` ke HP lewat kabel USB. Hindari
 
 Pindah dari versi 0.3.2 atau lebih lama: hapus dulu Multi-Muse lama dari HP sekali saja, karena kunci tanda tangannya berbeda. Simpan cadangan akun dulu lewat **Pengaturan → Cadangan → Simpan**, lalu pakai **Pulihkan** setelah versi baru terpasang (login tiap akun perlu diulang).
 
-APK di folder `APK/` dan di Releases adalah build rilis yang ditandatangani dengan `app/multi-muse-debug.keystore` (tanda tangan v1, v2 dan v3), sama dengan build debug dari Android Studio, jadi keduanya bisa saling memperbarui. Kunci ini hanya untuk dipasang sendiri. Untuk Google Play, buat kunci rilis sendiri lewat **Build → Generate Signed App Bundle / APK** dan jangan simpan kunci rilis di repo.
+APK di folder `APK/` dan di Releases adalah build rilis yang ditandatangani dengan `app/multi-muse-debug.keystore` (skema tanda tangan v2 dan v3), sama dengan build debug dari Android Studio, jadi keduanya bisa saling memperbarui. Kunci ini hanya untuk dipasang sendiri. Untuk Google Play, buat kunci rilis sendiri lewat **Build → Generate Signed App Bundle / APK** dan jangan simpan kunci rilis di repo.
 
 Iklan yang muncul di layar "Instal aplikasi" pada HP Realme, OPPO atau Xiaomi berasal dari installer bawaan HP. Multi-Muse sendiri tidak berisi iklan.
 

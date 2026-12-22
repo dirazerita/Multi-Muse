@@ -3,7 +3,7 @@
 Dibuat Oleh **Harindra Darmawan** · By **Vibetool.Id**
 
 ### Baru di v0.3.6
-- **APK Android lebih mudah dipasang** di HP Xiaomi, Realme, OPPO, Vivo dan lainnya. APK sekarang build rilis (bukan build debug) dan ditandatangani dengan tanda tangan v1, v2 dan v3, sehingga tidak ditolak pemeriksaan installer bawaan HP. Nama filenya kini `Multi-Muse-<versi>-Android.apk`. Kuncinya sama dengan v0.3.3 sampai v0.3.5, jadi bisa dipasang langsung di atas versi itu.
+- **APK Android lebih mudah dipasang** di HP Xiaomi, Realme, OPPO, Vivo dan lainnya. APK sekarang build rilis (bukan build debug) dan ditandatangani dengan skema tanda tangan v2 dan v3 lalu diperiksa dengan apksigner, sehingga tidak ditolak pemeriksaan installer bawaan HP. Nama filenya kini `Multi-Muse-<versi>-Android.apk`. Kuncinya sama dengan v0.3.3 sampai v0.3.5, jadi bisa dipasang langsung di atas versi itu.
 - Unduh APK langsung dengan browser HP dari halaman Releases. Jangan simpan halaman GitHub-nya, karena file yang tersimpan nanti berupa halaman web dan HP menolaknya dengan pesan "Penguraian gagal".
 
 ### Baru di v0.3.5
