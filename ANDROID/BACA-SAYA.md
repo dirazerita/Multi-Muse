@@ -38,17 +38,25 @@ Dari terminal:
 
 ```bash
 cd ANDROID
-./gradlew assembleDebug        # Windows: gradlew.bat assembleDebug
-# hasil: app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease      # Windows: gradlew.bat assembleRelease
+# hasil: app/build/outputs/apk/release/app-release.apk
 ```
 
 ## Memasang APK
 
-1. Salin file `.apk` dari folder `APK/` ke HP, lalu buka.
-2. Izinkan "instal dari sumber tidak dikenal" bila diminta.
-3. **Sekali ini saja** saat pindah dari versi 0.3.2 atau lebih lama: hapus dulu Multi-Muse lama dari HP, karena kunci tanda tangannya berbeda. Simpan cadangan akun dulu lewat **Pengaturan → Cadangan → Simpan**, lalu pakai **Pulihkan** setelah versi baru terpasang (login tiap akun perlu diulang).
+Cara paling mudah, langsung dari HP:
 
-Mulai v0.3.3 semua APK debug ditandatangani dengan `app/multi-muse-debug.keystore`, jadi versi berikutnya bisa dipasang langsung di atas versi lama. Kunci ini hanya untuk APK debug yang dipasang sendiri. Untuk Google Play, buat kunci rilis sendiri lewat **Build → Generate Signed App Bundle / APK** dan jangan simpan kunci rilis di repo.
+1. Buka browser HP (Chrome), lalu buka halaman Releases repo Multi-Muse dan pilih rilis terbaru.
+2. Di bagian **Assets**, ketuk file `Multi-Muse-<versi>-Android.apk` (sekitar 9 MB). Jangan memakai "Simpan halaman" atau membagikan tautan halaman, karena yang tersimpan nanti halaman web, dan HP menolaknya dengan pesan "Penguraian gagal".
+3. Buka file yang selesai diunduh, izinkan "instal dari sumber tidak dikenal" bila diminta, lalu **Instal**.
+
+Bisa juga menyalin file `.apk` dari folder `APK/` ke HP lewat kabel USB. Hindari mengirim APK lewat WhatsApp, karena WhatsApp kadang mengubah atau memotong file.
+
+Pindah dari versi 0.3.2 atau lebih lama: hapus dulu Multi-Muse lama dari HP sekali saja, karena kunci tanda tangannya berbeda. Simpan cadangan akun dulu lewat **Pengaturan → Cadangan → Simpan**, lalu pakai **Pulihkan** setelah versi baru terpasang (login tiap akun perlu diulang).
+
+APK di folder `APK/` dan di Releases adalah build rilis yang ditandatangani dengan `app/multi-muse-debug.keystore` (tanda tangan v1, v2 dan v3), sama dengan build debug dari Android Studio, jadi keduanya bisa saling memperbarui. Kunci ini hanya untuk dipasang sendiri. Untuk Google Play, buat kunci rilis sendiri lewat **Build → Generate Signed App Bundle / APK** dan jangan simpan kunci rilis di repo.
+
+Iklan yang muncul di layar "Instal aplikasi" pada HP Realme, OPPO atau Xiaomi berasal dari installer bawaan HP. Multi-Muse sendiri tidak berisi iklan.
 
 ## APK di folder APK/ diperbarui otomatis
 

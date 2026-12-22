@@ -12,20 +12,25 @@ android {
         applicationId = "id.vibetool.multimuse"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.3.5"
+        versionCode = 9
+        versionName = "0.3.6"
     }
 
     signingConfigs {
-        // Kunci debug tetap milik proyek ini, supaya APK dari Android Studio
-        // dan dari GitHub selalu bisa saling memperbarui di HP yang sama.
+        // Kunci tetap milik proyek ini, supaya APK dari Android Studio dan
+        // dari GitHub selalu bisa saling memperbarui di HP yang sama.
         // Hanya untuk dipasang sendiri, bukan untuk Google Play.
+        // Tanda tangan v1 + v2 + v3 agar diterima installer bawaan HP
+        // (Xiaomi, Realme, OPPO, Vivo, Samsung).
         getByName("debug") {
             storeFile = file("multi-muse-debug.keystore")
             storeType = "pkcs12"
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
     }
 
@@ -33,7 +38,10 @@ android {
         debug {
             signingConfig = signingConfigs.getByName("debug")
         }
+        // APK yang dibagikan (folder APK/ dan Releases): bukan build debug,
+        // jadi tidak ditolak pemeriksaan keamanan installer HP.
         release {
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

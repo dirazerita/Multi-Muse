@@ -2,6 +2,10 @@
 
 Dibuat Oleh **Harindra Darmawan** · By **Vibetool.Id**
 
+### Baru di v0.3.6
+- **APK Android lebih mudah dipasang** di HP Xiaomi, Realme, OPPO, Vivo dan lainnya. APK sekarang build rilis (bukan build debug) dan ditandatangani dengan tanda tangan v1, v2 dan v3, sehingga tidak ditolak pemeriksaan installer bawaan HP. Nama filenya kini `Multi-Muse-<versi>-Android.apk`. Kuncinya sama dengan v0.3.3 sampai v0.3.5, jadi bisa dipasang langsung di atas versi itu.
+- Unduh APK langsung dengan browser HP dari halaman Releases. Jangan simpan halaman GitHub-nya, karena file yang tersimpan nanti berupa halaman web dan HP menolaknya dengan pesan "Penguraian gagal".
+
 ### Baru di v0.3.5
 - **Kuota yang ditolak Muse dengan HTTP 409 kini pulih sendiri.** Penolakan ini muncul pada halaman akun yang sudah lama terbuka. Multi-Muse memuat ulang halaman akun itu di latar lalu membaca kuotanya lagi. Untuk akun yang sedang tampil di layar, halaman tidak dimuat ulang tanpa izin: tekan ⟳ di kartu akun itu. Berlaku di Windows dan Android.
 - "Segarkan kuota" juga memuat ulang halaman yang ditolak dengan HTTP 409, selama akunnya tidak sedang tampil.
@@ -32,12 +36,12 @@ Dibuat Oleh **Harindra Darmawan** · By **Vibetool.Id**
 ### Unduhan
 - `Multi-Muse-*-Windows-x64.msi` — installer Windows (MSI).
 - `Multi-Muse-*-Windows-x64-Portable.zip` — versi portable Windows, cukup ekstrak lalu jalankan `Multi-Muse.exe`.
-- `Multi-Muse-*-Android-debug.apk` — aplikasi Android (Android 8.0 ke atas). Izinkan "instal dari sumber tidak dikenal" saat memasang.
+- `Multi-Muse-*-Android.apk` — aplikasi Android (Android 8.0 ke atas). Izinkan "instal dari sumber tidak dikenal" saat memasang.
 - `Multi-Muse-*-Web.zip` — versi web untuk diunggah ke hosting. Panduan ada di `BACA-SAYA.md` di dalamnya.
 - `SHA256SUMS.txt` — checksum untuk memeriksa file.
 
 ### Catatan
 - Build Windows belum ditandatangani sertifikat kode, jadi SmartScreen akan memberi peringatan: klik **More info → Run anyway**.
-- APK adalah build debug (belum ditandatangani untuk Play Store).
+- APK ditandatangani dengan kunci proyek untuk dipasang sendiri, bukan untuk Play Store. Iklan yang muncul di layar pemasangan pada HP Realme, OPPO atau Xiaomi berasal dari installer bawaan HP, bukan dari Multi-Muse.
 - Login Google sering ditolak di dalam aplikasi seperti ini karena aturan keamanan Google; pakai cara login lain yang ditawarkan situsnya.
 - Sengaja tidak disertakan: rotasi akun otomatis saat kuota habis, percakapan otomatis antar-akun, persetujuan alat otomatis, proxy per akun, impor cookie, dan proxy sesi Muse di server.

@@ -77,7 +77,7 @@ Buka halaman [Releases](https://github.com/dirazerita/Multi-Muse/releases/latest
 | --- | --- |
 | `Multi-Muse-<versi>-Windows-x64.msi` | Installer Windows biasa. Data disimpan di `%LOCALAPPDATA%\MultiMuse`. |
 | `Multi-Muse-<versi>-Windows-x64-Portable.zip` | Tanpa instal. Ekstrak, jalankan `Multi-Muse.exe`. Data disimpan di `MultiMuseData` di samping exe. |
-| `Multi-Muse-<versi>-Android-debug.apk` | APK Android (debug) untuk dicoba langsung. Android 8.0 ke atas. |
+| `Multi-Muse-<versi>-Android.apk` | APK Android siap pasang. Android 8.0 ke atas. |
 | `Multi-Muse-<versi>-Web.zip` | Versi web untuk diunggah ke hosting. Lihat `BACA-SAYA.md` di dalamnya. |
 | `SHA256SUMS.txt` | Checksum file. |
 
@@ -115,8 +115,8 @@ Android: buka folder `ANDROID/` di Android Studio (versi terbaru, JDK 17 bawaan 
 
 ```bash
 cd ANDROID
-./gradlew assembleDebug
-# hasil: ANDROID/app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease
+# hasil: ANDROID/app/build/outputs/apk/release/app-release.apk
 ```
 
 GitHub Actions (`.github/workflows/build-windows.yml`) membangun MSI, zip portable, APK Android dan zip web di setiap push, menyimpan APK terbaru ke `ANDROID/APK/`, dan melampirkan semuanya ke Release saat rilis dengan tag `v*` diterbitkan. Skrip `shared/quota-trigger.js` dan salinannya di `ANDROID/app/src/main/assets/` harus sama; build Android memeriksanya.

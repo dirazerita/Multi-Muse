@@ -103,17 +103,25 @@ jobs:
           # Salinan skrip kuota di ANDROID harus sama dengan shared/ (dipakai Windows).
           cmp shared/quota-trigger.js ANDROID/app/src/main/assets/quota-trigger.js
 
-      - name: Build debug APK
+      - name: Build APK
         working-directory: ANDROID
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Verify APK
+        run: |
+          apk=ANDROID/app/build/outputs/apk/release/app-release.apk
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify --verbose --print-certs "$apk"
+          "$bt/aapt" dump badging "$apk" | grep -E "^(package|sdkVersion|targetSdkVersion|application-debuggable|testOnly)" || true
+          if "$bt/aapt" dump badging "$apk" | grep -q -E "application-debuggable|testOnly"; then echo "APK tidak boleh debuggable/testOnly"; exit 1; fi
 
       - name: Package APK
         run: |
           ver=$(node -p "require('./src-tauri/tauri.conf.json').version")
           mkdir -p dist
-          cp ANDROID/app/build/outputs/apk/debug/app-debug.apk "dist/Multi-Muse-$ver-Android-debug.apk"
+          cp ANDROID/app/build/outputs/apk/release/app-release.apk "dist/Multi-Muse-$ver-Android.apk"
           ls -l dist
 
       # Simpan APK terbaru di folder ANDROID/APK pada branch utama, hanya bila
@@ -128,13 +136,13 @@ jobs:
           if [ "$src" = "$old" ]; then echo "APK sudah sesuai kode, dilewati"; exit 0; fi
           rm -f ANDROID/APK/*.apk
           mkdir -p ANDROID/APK
-          cp ANDROID/app/build/outputs/apk/debug/app-debug.apk "ANDROID/APK/Multi-Muse-$ver-Android-debug.apk"
+          cp ANDROID/app/build/outputs/apk/release/app-release.apk "ANDROID/APK/Multi-Muse-$ver-Android.apk"
           {
-            echo "Multi-Muse Android $ver (debug)"
+            echo "Multi-Muse Android $ver"
             echo "Dibuat Oleh Harindra Darmawan · By Vibetool.Id"
             echo "Commit: ${GITHUB_SHA}"
             echo "Dibangun: $(date -u '+%Y-%m-%d %H:%M UTC')"
-            echo "SHA256: $(sha256sum "ANDROID/APK/Multi-Muse-$ver-Android-debug.apk" | cut -d' ' -f1)"
+            echo "SHA256: $(sha256sum "ANDROID/APK/Multi-Muse-$ver-Android.apk" | cut -d' ' -f1)"
             echo "Sumber: $src"
           } > ANDROID/APK/INFO.txt
           git config user.name "github-actions[bot]"
