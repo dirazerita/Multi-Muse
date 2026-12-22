@@ -75,6 +75,7 @@ function quotaErrorText(msg) {
   const m = String(msg || "").trim();
   if (/failed to fetch|networkerror|load failed|network|internet|ERR_/i.test(m)) return "koneksi ke Muse terputus.";
   if (/HTTP 5\d\d/.test(m)) return `server Muse sedang bermasalah (${m}).`;
+  if (/HTTP 409/.test(m)) return "halaman akun ini sudah lama terbuka sehingga ditolak Muse (HTTP 409).";
   if (/HTTP 4\d\d/.test(m)) return `Muse menolak permintaan kuota (${m}).`;
   if (/tidak ditemukan|kosong/i.test(m)) return "Muse tidak mengirim data kuota.";
   if (/server action|unexpected response|failed to find/i.test(m)) return "Muse baru diperbarui.";
@@ -196,7 +197,11 @@ function quotaHtml(a, max = 0) {
   const q = a.quota;
   const live = state.openIds.includes(a.id);
   const busy = (state.refreshingIds || []).includes(a.id);
-  const retryHint = live ? "Dicoba lagi otomatis, atau tekan ⟳." : "Tekan ⟳ untuk mencoba lagi.";
+  const shown = a.id === state.activeId || a.id === state.splitId;
+  const stale = q && q.status === "error" && /HTTP 409/.test(q.message || "");
+  const retryHint = !live ? "Tekan ⟳ untuk mencoba lagi."
+    : stale ? (shown ? "Tekan ⟳ untuk memuat ulang halamannya." : "Halamannya dimuat ulang otomatis, atau tekan ⟳.")
+    : "Dicoba lagi otomatis, atau tekan ⟳.";
   const btn = `<button class="q-refresh ${busy ? "spin" : ""}" data-refresh="${esc(a.id)}" title="${live ? "Baca ulang kuota akun ini" : "Muat akun ini di latar untuk membaca kuotanya"}">⟳</button>`;
 
   if (!hasNumbers(q)) {
@@ -238,7 +243,7 @@ function quotaHtml(a, max = 0) {
         <span class="q-val ${v.cls}">${esc(v.text)}</span>${btn}</div>
       ${planBar(q)}
       <div class="q-sub">${sub.join('<span class="sep">·</span>')}</div>
-      ${q.status === "error" && !busy ? `<div class="q-err" title="${esc((q.message ? "Pesan asli: " + q.message + "\n" : "") + retryHint)}">Gagal diperbarui: ${esc(quotaErrorText(q.message))}${q.updatedMs ? ` Data terakhir: ${esc(fmtAgo(q.updatedMs))}.` : ""}</div>` : ""}
+      ${q.status === "error" && !busy ? `<div class="q-err" title="${esc((q.message ? "Pesan asli: " + q.message + "\n" : "") + retryHint)}">Gagal diperbarui: ${esc(quotaErrorText(q.message))}${q.updatedMs ? ` Data terakhir: ${esc(fmtAgo(q.updatedMs))}.` : ""}${stale ? " " + esc(retryHint) : ""}</div>` : ""}
     </div>
     ${extra}
   </div>`;

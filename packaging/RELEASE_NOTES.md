@@ -2,6 +2,10 @@
 
 Dibuat Oleh **Harindra Darmawan** · By **Vibetool.Id**
 
+### Baru di v0.3.5
+- **Kuota yang ditolak Muse dengan HTTP 409 kini pulih sendiri.** Penolakan ini muncul pada halaman akun yang sudah lama terbuka. Multi-Muse memuat ulang halaman akun itu di latar lalu membaca kuotanya lagi. Untuk akun yang sedang tampil di layar, halaman tidak dimuat ulang tanpa izin: tekan ⟳ di kartu akun itu. Berlaku di Windows dan Android.
+- "Segarkan kuota" juga memuat ulang halaman yang ditolak dengan HTTP 409, selama akunnya tidak sedang tampil.
+
 ### Baru di v0.3.4
 - **Pesan "gagal diperbarui" di kuota sekarang dijelaskan**: tampil utuh di kartu akun beserta penyebabnya (misalnya koneksi ke Muse terputus atau server Muse sedang bermasalah) dan kapan data terakhir terbaca. Arahkan kursor untuk melihat pesan aslinya.
 - **Pembacaan kuota lebih tahan gangguan**: bila Muse baru diperbarui, Multi-Muse langsung mencari ulang cara membaca kuota dalam percobaan yang sama. Gangguan sesaat tidak langsung ditandai merah, dan kuota dicoba lagi setelah 20 detik, lalu makin jarang bila masih gagal. Berlaku di Windows dan Android.

@@ -128,6 +128,7 @@ fun quotaErrorText(msg: String): String {
     return when {
         Regex("failed to fetch|networkerror|load failed|network|internet|ERR_", RegexOption.IGNORE_CASE).containsMatchIn(m) -> "koneksi ke Muse terputus."
         Regex("HTTP 5\\d\\d").containsMatchIn(m) -> "server Muse sedang bermasalah ($m)."
+        m.contains("HTTP 409") -> "halaman akun ini sudah lama terbuka sehingga ditolak Muse (HTTP 409)."
         Regex("HTTP 4\\d\\d").containsMatchIn(m) -> "Muse menolak permintaan kuota ($m)."
         Regex("tidak ditemukan|kosong", RegexOption.IGNORE_CASE).containsMatchIn(m) -> "Muse tidak mengirim data kuota."
         Regex("server action|unexpected response|failed to find", RegexOption.IGNORE_CASE).containsMatchIn(m) -> "Muse baru diperbarui."
@@ -654,7 +655,8 @@ private fun QuotaBlock(q: Quota?, refreshing: Boolean, maxTokens: Double, onRefr
         }
         Text(sub.joinToString(" · "), fontSize = 11.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (q.status == "error" && !refreshing) {
-            Text("Gagal diperbarui: ${quotaErrorText(q.message)} Dicoba lagi otomatis, atau tekan ⟳.", fontSize = 11.sp, color = Bad)
+            val hint = if (q.message.contains("HTTP 409")) "Tekan ⟳ untuk memuat ulang halamannya." else "Dicoba lagi otomatis, atau tekan ⟳."
+            Text("Gagal diperbarui: ${quotaErrorText(q.message)} $hint", fontSize = 11.sp, color = Bad)
         }
         val tok = tokenInfo(q)
         if (tok != null) {

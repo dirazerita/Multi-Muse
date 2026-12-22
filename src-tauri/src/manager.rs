@@ -75,7 +75,18 @@ struct QuotaJob {
   retry_at: Option<i64>,
   /// Jumlah kegagalan berturut-turut, untuk jeda coba ulang.
   errors: u32,
+  /// Terakhir kali halaman dimuat ulang karena kuota ditolak.
+  reloaded_ms: i64,
 }
+
+/// Muse menjawab HTTP 409 untuk halaman yang sudah lama terbuka (dimuat
+/// sebelum Muse diperbarui). Memuat ulang halaman akun memperbaikinya.
+fn needs_reload(msg: &str) -> bool {
+  msg.contains("HTTP 409")
+}
+
+/// Jarak minimum antar muat ulang otomatis untuk satu akun.
+const QUOTA_RELOAD_GAP_MS: i64 = 10 * 60_000;
 
 /// Jeda coba ulang setelah gagal: cepat dulu (gangguan sesaat biasanya
 /// sudah hilang), lalu makin jarang.
@@ -516,13 +527,56 @@ impl AppManager {
     Ok(())
   }
 
+  /// Akun yang sedang tampil di layar (kiri atau kanan).
+  fn is_visible_locked(st: &Inner, id: &str) -> bool {
+    st.active_id.as_deref() == Some(id) || st.split_id.as_deref() == Some(id)
+  }
+
+  /// Muat ulang halaman akun lalu baca kuotanya lagi setelah halaman siap.
+  fn reload_for_quota_locked(app: &AppHandle, st: &mut Inner, id: &str, now: i64) -> bool {
+    let Some(label) = st.open.get(id).cloned() else { return false };
+    let Some(wv) = app.get_webview(&label) else { return false };
+    if wv.reload().is_err() {
+      return false;
+    }
+    if let Some(job) = st.jobs.get_mut(id) {
+      job.reloaded_ms = now;
+      job.waiting_since = None;
+      job.retry_at = None;
+      job.force = true;
+      job.not_before = now + QUOTA_FIRST_DELAY_MS;
+    }
+    true
+  }
+
+  /// Kuota akun ini terakhir ditolak karena halamannya usang.
+  fn quota_stale_locked(st: &Inner, id: &str) -> bool {
+    st.store
+      .accounts
+      .iter()
+      .find(|a| a.id == id)
+      .and_then(|a| a.quota.as_ref())
+      .is_some_and(|q| q.status == "error" && needs_reload(&q.message))
+  }
+
   /// Minta pembaruan kuota. Tanpa id: semua akun yang sedang terbuka.
   /// Dengan id untuk akun yang tertutup: akun dimuat di latar (tidak
   /// ditampilkan) supaya kuotanya bisa dibaca.
   pub fn refresh_quota(&self, app: &AppHandle, id: Option<&str>) -> Result<(), String> {
     let mut st = self.lock();
+    let now = store::now_ms();
     match id {
       None => {
+        // Halaman usang yang tidak sedang tampil langsung dimuat ulang.
+        let stale: Vec<String> = st
+          .open
+          .keys()
+          .filter(|a| !Self::is_visible_locked(&st, a) && Self::quota_stale_locked(&st, a))
+          .cloned()
+          .collect();
+        for a in &stale {
+          Self::reload_for_quota_locked(app, &mut st, a, now);
+        }
         for job in st.jobs.values_mut() {
           if job.waiting_since.is_none() {
             job.force = true;
@@ -541,6 +595,9 @@ impl AppManager {
           st.mru.insert(pos, id.to_string());
           Self::evict_except_locked(app, &mut st, Some(id));
           Self::apply_layout_locked(app, &st);
+        } else if Self::quota_stale_locked(&st, id) {
+          // Ditekan sendiri oleh pengguna: muat ulang walau sedang tampil.
+          Self::reload_for_quota_locked(app, &mut st, id, now);
         } else if let Some(job) = st.jobs.get_mut(id) {
           if job.waiting_since.is_none() {
             job.force = true;
@@ -645,12 +702,16 @@ impl AppManager {
         }
         ReadOutcome::Error(msg) => {
           finish(&mut st, None, true);
+          let reload = needs_reload(&msg)
+            && !Self::is_visible_locked(&st, &acc_id)
+            && st.jobs.get(&acc_id).is_some_and(|j| now - j.reloaded_ms > QUOTA_RELOAD_GAP_MS)
+            && Self::reload_for_quota_locked(app, &mut st, &acc_id, now);
           let errors = st.jobs.get(&acc_id).map_or(1, |j| j.errors);
           if let Some(a) = st.store.accounts.iter_mut().find(|a| a.id == acc_id) {
             let mut q = a.quota.clone().unwrap_or_default();
             // Kegagalan pertama setelah data terbaca baik tidak ditandai merah:
             // biasanya gangguan sesaat dan dicoba lagi 20 detik kemudian.
-            if !(errors < 2 && q.status == "ok") {
+            if !(reload || (errors < 2 && q.status == "ok")) {
               q.status = "error".into();
               q.message = msg;
             }

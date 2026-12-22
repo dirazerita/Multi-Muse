@@ -109,6 +109,20 @@ class AppController(private val activity: MainActivity) {
     /** Jumlah kegagalan baca kuota berturut-turut per akun, untuk jeda coba ulang. */
     private val quotaErrors = mutableMapOf<String, Int>()
 
+    /** Terakhir kali halaman akun dimuat ulang karena kuota ditolak (HTTP 409). */
+    private val quotaReloadedAt = mutableMapOf<String, Long>()
+
+    /** Muse menjawab HTTP 409 untuk halaman yang sudah lama terbuka; muat ulang memperbaikinya. */
+    private fun quotaStale(q: Quota?) = q != null && q.status == "error" && q.message.contains("HTTP 409")
+
+    private fun reloadForQuota(id: String): Boolean {
+        val wv = pool.get(id) ?: return false
+        wv.reload()
+        quotaReloadedAt[id] = now()
+        nextQuotaAt[id] = Long.MAX_VALUE - 1
+        return true
+    }
+
     val pool = WebPool(
         activity,
         onPageChanged = { tick++ },
@@ -255,6 +269,11 @@ class AppController(private val activity: MainActivity) {
         for (x in ids) {
             val acc = account(x) ?: continue
             if (!isMuse(acc.url)) continue
+            if (pool.isOpen(x) && quotaStale(acc.quota) && (id != null || x != activeId) && reloadForQuota(x)) {
+                // Ditekan sendiri: halaman usang dimuat ulang, kuota dibaca setelah selesai dimuat.
+                any = true
+                continue
+            }
             if (!pool.isOpen(x)) pool.obtain(acc, data.settings.maxWarm, keep = activeId)
             nextQuotaAt[x] = if (pool.isLoading(x)) Long.MAX_VALUE - 1 else 0
             any = true
@@ -309,14 +328,16 @@ class AppController(private val activity: MainActivity) {
                     val errors = (quotaErrors[id] ?: 0) + 1
                     quotaErrors[id] = errors
                     val old = acc.quota ?: Quota()
+                    val reload = outcome.message.contains("HTTP 409") && id != activeId &&
+                        t - (quotaReloadedAt[id] ?: 0L) > 600_000L && reloadForQuota(id)
                     // Kegagalan pertama setelah data terbaca baik tidak ditandai merah:
                     // biasanya gangguan sesaat dan dicoba lagi 20 detik kemudian.
                     setQuota(
                         id,
-                        if (errors < 2 && old.status == "ok" && old.hasData()) old.copy(checkedMs = t)
+                        if (reload || (errors < 2 && old.status == "ok" && old.hasData())) old.copy(checkedMs = t)
                         else old.copy(status = "error", message = outcome.message, checkedMs = t),
                     )
-                    nextQuotaAt[id] = t + when {
+                    if (!reload) nextQuotaAt[id] = t + when {
                         timeout -> 15_000L
                         errors <= 1 -> 20_000L
                         errors == 2 -> 60_000L
