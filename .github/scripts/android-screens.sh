@@ -6,6 +6,11 @@ PKG=id.vibetool.multimuse
 APK=ANDROID/app/build/outputs/apk/debug/app-debug.apk
 OUT=ANDROID/screenshots
 mkdir -p "$OUT"
+# Sembunyikan dialog "aplikasi tidak merespons" dari peluncur emulator yang masih
+# sibuk setelah menyala, supaya tidak menutupi gambar.
+adb shell settings put global hide_error_dialogs 1
+sleep 40
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
 adb install -r "$APK"
 now=$(date +%s%3N)
 h=3600000
@@ -33,10 +38,12 @@ adb shell "run-as $PKG sh -c 'cat > files/multi-muse.json'" < /tmp/seed.json
 adb shell "run-as $PKG ls -l files"
 shot() { # tab name
   adb shell am force-stop $PKG
-  adb shell am start -n $PKG/.MainActivity --es tab "$1" >/dev/null
-  sleep 7
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+  adb shell am start -W -n $PKG/.MainActivity --es tab "$1" >/dev/null
+  sleep 6
   adb exec-out screencap -p > "$OUT/$2.png"
 }
+shot home 1-beranda
 shot home 1-beranda
 adb shell input swipe 540 1700 540 500 600
 sleep 2

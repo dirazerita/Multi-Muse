@@ -805,7 +805,7 @@ private fun QuotaBlock(q: Quota?, refreshing: Boolean, maxTokens: Double, onRefr
                     fontSize = 12.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (q.extraUsedPercent != null) Bar(q.extraUsedPercent, levelColor(q.extraUsedPercent))
+            if (q.extraUsedPercent != null && q.extraUsedPercent > 0) Bar(q.extraUsedPercent, levelColor(q.extraUsedPercent))
         } else if (q.extraLabel.isNotEmpty() || q.extraValue.isNotEmpty()) {
             Text(
                 listOf(q.extraLabel, q.extraValue).filter { it.isNotEmpty() }.joinToString(": "),
