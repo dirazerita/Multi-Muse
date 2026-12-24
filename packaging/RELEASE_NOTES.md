@@ -2,6 +2,18 @@
 
 Dibuat Oleh **Harindra Darmawan** · By **Vibetool.Id**
 
+### Baru di v0.4.0 (Android)
+- **Tampilan Android baru**: latar ungu muda, kartu putih membulat, tombol gradien dan navigasi bawah (Beranda, Akun, Kirim, Bandingkan, Lainnya). Bisa diganti ke mode gelap dan warna aksen lain lewat menu Tema.
+- **Beranda**: ringkasan akun (total, terhubung, perlu login, Keep-Alive), Aksi Cepat, Alat, Kesehatan & Sesi, dan akun yang terakhir dipakai.
+- **Kartu akun** menampilkan nomor, status sambungan, situs, grup, kapan terakhir dipakai, Keep-Alive, kuota dan sisa token, tombol mikrofon dan menu ⋮.
+- **Suara**: dikte pesan dengan pengenal suara bawaan HP, lalu teksnya diisi ke kolom chat akun. Kamu sendiri yang menekan kirim.
+- **Kirim ke banyak akun**: isi teks yang sama ke kolom chat sampai 6 akun. Pesan hanya dikirim otomatis bila kamu mencentang "Kirim otomatis".
+- **Bandingkan**: peringkat akun Muse menurut sisa token, rata-rata pemakaian paket dan reset terdekat.
+- **Keep-Alive** per akun (paling banyak 4): akun tetap terbuka dan kuotanya ikut diperbarui selama aplikasi berjalan.
+- **Tes koneksi dan Kesehatan akun**: buka tiap akun Muse satu per satu di latar dan baca status login serta kuotanya.
+- **Prompt tersimpan** bisa langsung disisipkan ke kolom chat, **Grup** bisa diganti nama atau dihapus, **Sesi terbuka** bisa ditutup, dan **Bunyi** pemberitahuan bisa dinyalakan.
+- Kuncinya sama dengan v0.3.6, jadi bisa dipasang langsung di atas versi itu.
+
 ### Baru di v0.3.6
 - **APK Android lebih mudah dipasang** di HP Xiaomi, Realme, OPPO, Vivo dan lainnya. APK sekarang build rilis (bukan build debug) dan ditandatangani dengan skema tanda tangan v2 dan v3 lalu diperiksa dengan apksigner, sehingga tidak ditolak pemeriksaan installer bawaan HP. Nama filenya kini `Multi-Muse-<versi>-Android.apk`. Kuncinya sama dengan v0.3.3 sampai v0.3.5, jadi bisa dipasang langsung di atas versi itu.
 - Unduh APK langsung dengan browser HP dari halaman Releases. Jangan simpan halaman GitHub-nya, karena file yang tersimpan nanti berupa halaman web dan HP menolaknya dengan pesan "Penguraian gagal".

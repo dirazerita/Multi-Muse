@@ -55,7 +55,10 @@ Pintasan keyboard berlaku saat fokus ada di panel Multi-Muse (bukan di dalam hal
 - APK terbaru yang siap dipasang ada di `ANDROID/APK/`, diperbarui otomatis setiap kode Android berubah.
 - Banyak akun dengan **profil WebView terpisah** per akun (fitur Multi-Profile dari AndroidX WebKit). Bila WebView perangkat belum mendukungnya, aplikasi memberi tahu dan semua akun memakai satu sesi; perbarui "Android System WebView" di Play Store untuk mengaktifkannya.
 - Kuota Muse dibaca dengan skrip yang sama dengan versi Windows dan tampil di daftar akun serta bilah atas, termasuk jumlah token per akun, total token dan urutan menurut token.
-- Situs AI lain, grup, warna, catatan, sematkan, kartu teks (salin), hapus data login per akun, unggah file di halaman, cadangan dengan format yang sama.
+- Tampilan bernavigasi bawah: **Beranda** (ringkasan, aksi cepat, alat), **Akun** (kartu akun dengan status, kuota dan token), **Kirim** (isi teks ke banyak akun), **Bandingkan** (peringkat token) dan **Lainnya** (pengaturan). Mode terang/gelap dan empat warna aksen.
+- Dikte suara ke kolom chat, prompt tersimpan yang bisa disisipkan, Keep-Alive per akun, tes koneksi semua akun Muse, sesi terbuka, grup, bunyi pemberitahuan.
+- Situs AI lain, grup, warna, catatan, sematkan, hapus data login per akun, unggah file di halaman, cadangan dengan format yang sama.
+- Gambar layar terbaru ada di `ANDROID/screenshots/` (dibuat otomatis di emulator GitHub Actions dengan data contoh).
 - APK juga dilampirkan di Releases. Android akan meminta izin "instal dari sumber tidak dikenal".
 
 ## Versi web

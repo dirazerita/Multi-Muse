@@ -218,12 +218,15 @@ data class Account(
     val createdMs: Long = System.currentTimeMillis(),
     val lastUsedMs: Long = 0,
     val quota: Quota? = null,
+    /** Tetap terbuka di memori selama aplikasi berjalan, supaya kuota ikut diperbarui. */
+    val keepAlive: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("label", label).put("note", note).put("color", color)
         .put("pinned", pinned).put("url", url).put("group", group)
         .put("createdMs", createdMs).put("lastUsedMs", lastUsedMs)
         .put("quota", quota?.toJson() ?: JSONObject.NULL)
+        .put("keepAlive", keepAlive)
 
     companion object {
         fun fromJson(o: JSONObject): Account? {
@@ -242,6 +245,7 @@ data class Account(
                 createdMs = o.optLong("createdMs", System.currentTimeMillis()),
                 lastUsedMs = o.optLong("lastUsedMs"),
                 quota = Quota.fromJson(o.optJSONObject("quota")),
+                keepAlive = o.optBoolean("keepAlive"),
             )
         }
     }
@@ -254,7 +258,20 @@ data class Settings(
     val maxWarm: Int = 3,
     val lastActiveId: String? = null,
     val sortMode: String = "",
+    /** "light", "dark" atau "system". */
+    val themeMode: String = "light",
+    /** Indeks warna aksen di [ACCENTS]. */
+    val accent: Int = 0,
+    /** Bunyi singkat saat kiriman selesai, tes selesai atau kuota akun habis. */
+    val sound: Boolean = false,
+    /** Siapkan akun terakhir di latar saat aplikasi dibuka. */
+    val openLast: Boolean = true,
 )
+
+val THEME_MODES = listOf("light" to "Terang", "dark" to "Gelap", "system" to "Ikuti sistem")
+
+/** Batas akun Keep-Alive, supaya memori HP tidak habis. */
+const val MAX_KEEP_ALIVE = 4
 
 data class StoreData(
     val accounts: List<Account> = emptyList(),
@@ -293,6 +310,10 @@ class Store(context: Context) {
                 maxWarm = (s?.optInt("maxWarm", 3) ?: 3).coerceIn(1, 5),
                 lastActiveId = s?.optString("lastActiveId")?.takeIf { it.isNotBlank() },
                 sortMode = (s?.optString("sortMode") ?: "").let { m -> if (SORT_MODES.any { it.first == m }) m else "" },
+                themeMode = (s?.optString("themeMode") ?: "light").let { m -> if (THEME_MODES.any { it.first == m }) m else "light" },
+                accent = (s?.optInt("accent", 0) ?: 0).coerceIn(0, 3),
+                sound = s?.optBoolean("sound", false) ?: false,
+                openLast = s?.optBoolean("openLast", true) ?: true,
             )
             StoreData(accounts, cards, settings)
         } catch (_: Exception) {
@@ -311,7 +332,11 @@ class Store(context: Context) {
                     .put("quotaMinutes", d.settings.quotaMinutes)
                     .put("maxWarm", d.settings.maxWarm)
                     .put("lastActiveId", d.settings.lastActiveId ?: JSONObject.NULL)
-                    .put("sortMode", d.settings.sortMode),
+                    .put("sortMode", d.settings.sortMode)
+                    .put("themeMode", d.settings.themeMode)
+                    .put("accent", d.settings.accent)
+                    .put("sound", d.settings.sound)
+                    .put("openLast", d.settings.openLast),
             )
         val tmp = File(file.parentFile, file.name + ".tmp")
         tmp.writeText(o.toString())

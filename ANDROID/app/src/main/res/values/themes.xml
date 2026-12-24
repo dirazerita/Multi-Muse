@@ -1,7 +1,7 @@
 <resources>
-    <style name="Theme.MultiMuse" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0F1117</item>
-        <item name="android:statusBarColor">#161925</item>
-        <item name="android:navigationBarColor">#161925</item>
+    <style name="Theme.MultiMuse" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F1ECFF</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 </resources>

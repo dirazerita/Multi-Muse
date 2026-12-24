@@ -28,6 +28,8 @@ class WebPool(
     private val activity: ComponentActivity,
     private val onPageChanged: (id: String) -> Unit,
     private val onFileChooser: (ValueCallback<Array<Uri>>, WebChromeClient.FileChooserParams) -> Boolean,
+    /** Akun yang tidak boleh ditutup otomatis (Keep-Alive, sedang dikirimi teks). */
+    private val protectedIds: () -> Set<String> = { emptySet() },
 ) {
     /** Urutan akses: yang paling lama tidak dipakai di depan. */
     private val views = LinkedHashMap<String, WebView>(8, 0.75f, true)
@@ -117,10 +119,14 @@ class WebPool(
         return wv
     }
 
-    /** Tutup akun yang paling lama tidak dipakai bila melebihi batas. */
+    /**
+     * Tutup akun yang paling lama tidak dipakai bila melebihi batas. Akun
+     * yang dilindungi tidak ditutup dan tidak dihitung dalam batas.
+     */
     fun evict(maxWarm: Int, keep: String?) {
-        while (views.size > maxWarm.coerceAtLeast(1)) {
-            val victim = views.keys.firstOrNull { it != keep } ?: break
+        val guard = protectedIds()
+        while (views.keys.count { it !in guard } > maxWarm.coerceAtLeast(1)) {
+            val victim = views.keys.firstOrNull { it != keep && it !in guard } ?: break
             close(victim)
         }
     }
