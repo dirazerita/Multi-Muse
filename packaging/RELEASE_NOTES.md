@@ -2,6 +2,11 @@
 
 Dibuat Oleh **Harindra Darmawan** · By **Vibetool.Id**
 
+### Baru di v0.4.1 (Android)
+- **Tambah Akun selalu terjangkau**: saat daftar akun digulir ke bawah, tombol Tambah Akun muncul mengambang di kanan bawah.
+- **Lompat ke akun terakhir dan kembali ke atas**: tombol "Akun terakhir" langsung menuju kartu paling bawah, dan "Ke atas" kembali ke judul. Daftar diberi ruang di bawah supaya kartu terakhir tidak tertutup tombol.
+- Posisi gulir daftar akun tetap sama setelah membuka akun lalu kembali.
+
 ### Baru di v0.4.0 (Android)
 - **Tampilan Android baru**: latar ungu muda, kartu putih membulat, tombol gradien dan navigasi bawah (Beranda, Akun, Kirim, Bandingkan, Lainnya). Bisa diganti ke mode gelap dan warna aksen lain lewat menu Tema.
 - **Beranda**: ringkasan akun (total, terhubung, perlu login, Keep-Alive), Aksi Cepat, Alat, Kesehatan & Sesi, dan akun yang terakhir dipakai.

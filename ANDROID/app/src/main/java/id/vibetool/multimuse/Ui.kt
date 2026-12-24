@@ -33,6 +33,15 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -206,6 +215,8 @@ sealed interface DialogState {
 fun MainScreen(app: AppController, onExport: () -> Unit, onImport: () -> Unit) {
     var dialog by remember { mutableStateOf<DialogState>(DialogState.None) }
     var groupFilter by remember { mutableStateOf("") }
+    // Posisi gulir daftar akun tetap sama setelah membuka akun lalu kembali.
+    val accountsList = rememberLazyListState()
     @Suppress("UNUSED_VARIABLE") val tick = app.tick
     val ctx = LocalContext.current
     val active = app.active
@@ -233,7 +244,7 @@ fun MainScreen(app: AppController, onExport: () -> Unit, onImport: () -> Unit) {
                 Box(Modifier.padding(pad).fillMaxSize().statusBarsPadding()) {
                     when (app.tab) {
                         Tab.Home -> HomeScreen(app, actions)
-                        Tab.Accounts -> AccountsScreen(app, actions, groupFilter) { groupFilter = it }
+                        Tab.Accounts -> AccountsScreen(app, actions, groupFilter, accountsList) { groupFilter = it }
                         Tab.Broadcast -> BroadcastScreen(app)
                         Tab.Compare -> CompareScreen(app)
                         Tab.More -> MoreScreen(app, actions)
@@ -430,11 +441,13 @@ private fun Stat(value: String, label: String, color: Color, modifier: Modifier)
 }
 
 @Composable
-private fun AddButton(onClick: () -> Unit) {
+private fun AddButton(floating: Boolean = false, onClick: () -> Unit) {
     val p = LocalPal.current
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(Brush.horizontalGradient(listOf(p.accent, p.accent2)))
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.shadow(if (floating && !p.dark) 10.dp else 0.dp, RoundedCornerShape(50), ambientColor = p.shadow, spotColor = p.shadow)
+            .clip(RoundedCornerShape(50)).background(Brush.horizontalGradient(listOf(p.accent, p.accent2)))
+            .clickable(onClick = onClick).semantics { contentDescription = "Tambah Akun" }
+            .padding(horizontal = if (floating) 18.dp else 14.dp, vertical = if (floating) 12.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Filled.Add, null, tint = Color.White, modifier = Modifier.size(16.dp))
@@ -485,7 +498,13 @@ fun Credit() {
 // ================================================================== akun
 
 @Composable
-private fun AccountsScreen(app: AppController, ui: UiActions, group: String, setGroup: (String) -> Unit) {
+private fun AccountsScreen(
+    app: AppController,
+    ui: UiActions,
+    group: String,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    setGroup: (String) -> Unit,
+) {
     val p = LocalPal.current
     var query by remember { mutableStateOf("") }
     val all = app.data.accounts
@@ -503,7 +522,19 @@ private fun AccountsScreen(app: AppController, ui: UiActions, group: String, set
                 a.group.lowercase().contains(q) || siteName(a.url).lowercase().contains(q))
     }
 
-    LazyColumn(contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 24.dp)) {
+    val scope = rememberCoroutineScope()
+    // Kembali ke atas saat saringan berubah, supaya hasil pencarian langsung terlihat.
+    val toTop = { scope.launch { if (listState.firstVisibleItemIndex > 0) listState.scrollToItem(0) } }
+    val headerHidden by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+    val canDown by remember { derivedStateOf { listState.canScrollForward } }
+    val long = list.size >= 4
+
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(
+        state = listState,
+        // Ruang kosong di bawah supaya kartu terakhir tidak tertutup tombol mengambang.
+        contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, if (long) 150.dp else 24.dp),
+    ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -517,11 +548,11 @@ private fun AccountsScreen(app: AppController, ui: UiActions, group: String, set
             }
             SpacerH(12.dp)
             if (all.size > 4) {
-                SearchField(query) { query = it }
+                SearchField(query) { query = it; toTop() }
                 SpacerH(10.dp)
             }
             if (groups.isNotEmpty()) {
-                SegmentBar(listOf("" to "Semua") + groups.map { it to it }, g, setGroup)
+                SegmentBar(listOf("" to "Semua") + groups.map { it to it }, g) { setGroup(it); toTop() }
                 SpacerH(8.dp)
             }
             if (known.isNotEmpty()) {
@@ -534,7 +565,7 @@ private fun AccountsScreen(app: AppController, ui: UiActions, group: String, set
                         fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = p.text,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     )
-                    SortMenu(sortMode) { app.setSortMode(it) }
+                    SortMenu(sortMode) { app.setSortMode(it); toTop() }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -555,6 +586,45 @@ private fun AccountsScreen(app: AppController, ui: UiActions, group: String, set
         items(list, key = { it.id }) { a ->
             AccountCard(app, a, numbers[a.id] ?: 0, maxTok, ui)
         }
+    }
+
+    // Tombol mengambang: ke atas, ke akun terakhir, dan Tambah Akun saat judul tergulir.
+    Column(
+        Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp),
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (long && headerHidden) {
+            FloatPill("Ke atas", "Ke atas", up = true) { scope.launch { listState.animateScrollToItem(0) } }
+        }
+        if (long && canDown) {
+            val lastNo = list.lastOrNull()?.let { numbers[it.id] }
+            FloatPill(
+                if (lastNo != null) "Akun terakhir #$lastNo" else "Akun terakhir", "Ke akun terakhir", up = false,
+            ) { scope.launch { listState.animateScrollToItem(list.size) } }
+        }
+        if (headerHidden) {
+            AddButton(floating = true) { ui.dialog(DialogState.EditAccount(null)) }
+        }
+    }
+    }
+}
+
+/** Tombol kapsul mengambang dengan panah naik atau turun. */
+@Composable
+private fun FloatPill(label: String, desc: String, up: Boolean, onClick: () -> Unit) {
+    val p = LocalPal.current
+    val shape = RoundedCornerShape(50)
+    Row(
+        Modifier.shadow(if (p.dark) 0.dp else 8.dp, shape, ambientColor = p.shadow, spotColor = p.shadow)
+            .clip(shape).background(p.card).border(1.dp, p.border, shape)
+            .clickable(onClick = onClick).semantics { contentDescription = desc }
+            .padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(if (up) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = p.accent, modifier = Modifier.size(20.dp))
+        SpacerW(4.dp)
+        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.accent)
     }
 }
 
@@ -742,7 +812,7 @@ private fun AccountMenu(app: AppController, a: Account, open: Boolean, ui: UiAct
 private fun Bar(percent: Int?, color: Color) {
     val p = LocalPal.current
     Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)).background(p.cardAlt)) {
-        if (percent != null) {
+        if (percent != null && percent > 0) {
             Box(Modifier.fillMaxWidth((percent.coerceIn(0, 100) / 100f).coerceAtLeast(0.02f)).height(6.dp).clip(RoundedCornerShape(4.dp)).background(color))
         }
     }
