@@ -378,7 +378,7 @@ private fun HomeScreen(app: AppController, ui: UiActions) {
             TileRow {
                 ActionTile("Kesehatan", Modifier.weight(1f), { ui.dialog(DialogState.Health) }) { Icon(Icons.Filled.Favorite, null, tint = p.accent, modifier = Modifier.size(18.dp)) }
                 ActionTile("Sesi", Modifier.weight(1f), { ui.dialog(DialogState.Sessions) }) { LayersGlyph(p.accent) }
-                ActionTile("Tes Koneksi", Modifier.weight(1f), { app.runCheck(); ui.dialog(DialogState.Health) }) { SignalGlyph(p.accent) }
+                ActionTile("Koneksi", Modifier.weight(1f), { app.runCheck(); ui.dialog(DialogState.Health) }) { SignalGlyph(p.accent) }
                 ActionTile("Pengaturan", Modifier.weight(1f), { app.openTab(Tab.More) }) { Icon(Icons.Filled.Settings, null, tint = p.accent, modifier = Modifier.size(19.dp)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
