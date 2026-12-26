@@ -5,7 +5,7 @@ set -eu
 OUT=screenshots/desktop
 PREV=$(mktemp -d)
 mkdir -p "$OUT"
-cp ui/index.html ui/app.js ui/styles.css "$PREV/"
+cp -r ui/. "$PREV/"
 now=$(date +%s%3N)
 cat > "$PREV/mock.js" <<JS
 (function () {
