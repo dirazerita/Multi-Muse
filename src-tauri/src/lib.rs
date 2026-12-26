@@ -205,6 +205,23 @@ async fn swap_split(app: AppHandle, webview: Webview, mgr: Mgr<'_>) -> Result<Sn
 }
 
 #[tauri::command]
+async fn rename_group(webview: Webview, mgr: Mgr<'_>, old: String, new: String) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.rename_group(&old, &new)?;
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
+async fn set_group_members(webview: Webview, mgr: Mgr<'_>, group: String, ids: Vec<String>) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  if ids.len() > 1000 {
+    return Err("Terlalu banyak akun.".into());
+  }
+  mgr.set_group_members(&group, &ids)?;
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
 async fn hibernate_group(app: AppHandle, webview: Webview, mgr: Mgr<'_>, group: String) -> Result<Snapshot, String> {
   guard_open(&webview, &mgr)?;
   mgr.hibernate_group(&app, &group);
@@ -407,6 +424,8 @@ pub fn run() {
       set_split_ratio,
       swap_split,
       hibernate_group,
+      rename_group,
+      set_group_members,
       set_hibernate,
       set_theme,
       set_pin,

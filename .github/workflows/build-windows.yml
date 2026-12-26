@@ -222,6 +222,34 @@ jobs:
           done
           exit 1
 
+  # Gambar panel Windows (HTML yang sama dengan aplikasi) di Chrome headless
+  # dengan data contoh, disimpan ke screenshots/desktop.
+  desktop-screens:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/claude/project-thread-nghg4u'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Render panel
+        run: bash .github/scripts/desktop-preview.sh
+
+      - name: Save screenshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A screenshots/desktop
+          git diff --cached --quiet && { echo "Tidak ada perubahan"; exit 0; }
+          git commit -m "Gambar panel Windows dari ${GITHUB_SHA::7} [skip ci]"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep $((i * 7))
+          done
+          exit 1
+
   web:
     runs-on: ubuntu-latest
     steps:

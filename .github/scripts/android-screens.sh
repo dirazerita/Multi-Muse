@@ -64,13 +64,15 @@ adb shell input swipe 540 1800 540 600 500
 sleep 2
 adb exec-out screencap -p > "$OUT/3b-akun-digulir.png"
 # Ketuk "Ke akun terakhir" (dicari lewat uiautomator), lalu ambil gambar.
-tap_desc() {
+tap_desc() { tap_attr content-desc "$1"; }
+tap_text() { tap_attr text "$1"; }
+tap_attr() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb exec-out cat /sdcard/ui.xml > /tmp/ui.xml
-  python3 - "$1" <<'PY'
+  python3 - "$2" "$1" <<'PY'
 import re, subprocess, sys
 xml = open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
-m = re.search(r'content-desc="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(sys.argv[1]), xml)
+m = re.search(r'%s="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % (re.escape(sys.argv[2]), re.escape(sys.argv[1])), xml)
 if not m:
     print("tidak ditemukan:", sys.argv[1]); sys.exit(0)
 x1, y1, x2, y2 = map(int, m.groups())
@@ -81,6 +83,15 @@ PY
 tap_desc "Ke akun terakhir"
 sleep 3
 adb exec-out screencap -p > "$OUT/3c-akun-terakhir.png"
+# Menu Grup: bilah grup, saring satu grup, dan dialog Grup.
+shot accounts 7-grup-bilah
+tap_text "Pribadi 2"
+sleep 2
+adb exec-out screencap -p > "$OUT/8-grup-pribadi.png"
+tap_desc "Kelola grup"
+sleep 2
+adb exec-out screencap -p > "$OUT/9-grup-dialog.png"
+adb shell input keyevent KEYCODE_BACK
 shot broadcast 4-kirim
 shot compare 5-bandingkan
 shot more 6-lainnya

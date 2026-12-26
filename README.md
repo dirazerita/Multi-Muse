@@ -35,7 +35,7 @@ Multi-Muse adalah implementasi tersendiri yang terinspirasi dari [muse-switcher]
 - **Kuota Muse terlihat langsung** di bawah nama akun (persen paket, waktu reset, token tambahan) dan di bilah atas, diperbarui berkala atau lewat **⟳**.
 - **Jumlah token per akun** ("1 miliar token tersisa") dengan warna hijau/kuning/merah dibanding akun lain, total token semua akun, dan pilihan urutan **Token terbanyak** / **Token tersedikit**.
 - **Layar bagi**: dua akun berdampingan, lebar bisa diseret, kiri/kanan bisa ditukar (**Ctrl+\\**).
-- **Grup akun**: saring daftar per grup, dan tidurkan satu grup sekaligus untuk menghemat memori.
+- **Grup akun**: menu 🏷 Grup untuk membuat grup, memilih akun-akunnya sekaligus, mengganti nama atau menghapus grup. Klik nama grup di bilah grup untuk menampilkan hanya akun di grup itu, dan tidurkan satu grup sekaligus untuk menghemat memori.
 - **Tidurkan otomatis** akun yang tidak dipakai setelah 15/30/60/120 menit (login tetap tersimpan).
 - **Kartu teks**: simpan teks yang sering dipakai dan sisipkan ke kolom chat akun aktif.
 - **Kirim teks ke beberapa akun**: isi teks yang sama ke kolom chat beberapa akun sekaligus. Bawaannya hanya mengisi; kirim otomatis harus dicentang sendiri.

@@ -294,6 +294,8 @@ button { font: inherit; color: inherit; }
 .chip:hover { color: var(--text); }
 .chip.on { background: var(--accent); border-color: transparent; color: #fff; }
 .chip.ghost { background: transparent; }
+.chip .chip-n { opacity: .7; font-size: 11px; margin-left: 2px; }
+.cards.groups .card-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .app.collapsed .group-bar { display: none; }
 .badges { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
 .site-badge, .group-badge, .split-badge { font-size: 10.5px; padding: 0 6px; border-radius: 6px; line-height: 17px; background: #23283c; color: var(--muted); white-space: nowrap; }

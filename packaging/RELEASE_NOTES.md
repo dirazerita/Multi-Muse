@@ -2,6 +2,12 @@
 
 Dibuat Oleh **Harindra Darmawan** · By **Vibetool.Id**
 
+### Baru di v0.4.2
+- **Menu Grup di Windows dan Android.** Buat grup, pilih akun-akunnya sekaligus, ganti nama grup, atau hapus grup (akunnya tetap ada). Satu akun masuk satu grup.
+- **Klik nama grup untuk menampilkan hanya akun di grup itu.** Bilah grup sekarang selalu tampil di atas daftar akun, lengkap dengan jumlah akun tiap grup dan tombol ⚙ Grup (atau + Buat grup).
+- Windows: tombol 🏷 Grup di bawah panel, dan "Grup akun" di palet perintah (Ctrl+K). Android: tombol ⚙ Grup di halaman Akun, ubin Grup di Beranda, dan Grup akun di Lainnya.
+- Grup yang sudah ada dan file cadangan lama tetap terbaca seperti biasa.
+
 ### Baru di v0.4.1 (Android)
 - **Tambah Akun selalu terjangkau**: saat daftar akun digulir ke bawah, tombol Tambah Akun muncul mengambang di kanan bawah.
 - **Lompat ke akun terakhir dan kembali ke atas**: tombol "Akun terakhir" langsung menuju kartu paling bawah, dan "Ke atas" kembali ke judul. Daftar diberi ruang di bawah supaya kartu terakhir tidak tertutup tombol.

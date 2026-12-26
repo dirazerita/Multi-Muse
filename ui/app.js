@@ -320,15 +320,23 @@ function groupNames() {
   return [...new Set(state.accounts.map((a) => a.group || "").filter(Boolean))].sort((a, b) => a.localeCompare(b));
 }
 
+function groupCount(g) {
+  return state ? state.accounts.filter((a) => (a.group || "") === g).length : 0;
+}
+
+// Bilah grup selalu tampil bila ada akun: Semua, tiap grup (dengan jumlah
+// akunnya) dan tombol Grup untuk membuat, mengatur dan mengganti nama grup.
 function renderGroups() {
   const el = $("group-bar");
   const groups = groupNames();
   if (groupFilter && !groups.includes(groupFilter)) groupFilter = "";
-  if (!groups.length) { el.classList.add("hidden"); el.innerHTML = ""; return; }
+  if (!state || !state.accounts.length) { el.classList.add("hidden"); el.innerHTML = ""; return; }
   el.classList.remove("hidden");
-  el.innerHTML = [`<button class="chip ${groupFilter ? "" : "on"}" data-group="">Semua</button>`]
-    .concat(groups.map((g) => `<button class="chip ${g === groupFilter ? "on" : ""}" data-group="${esc(g)}">${esc(g)}</button>`))
-    .join("") + (groupFilter ? `<button class="chip ghost" data-sleep-group="${esc(groupFilter)}" title="Tutup semua akun di grup ini untuk menghemat memori">💤 Tidurkan grup</button>` : "");
+  el.innerHTML = [`<button class="chip ${groupFilter ? "" : "on"}" data-group="">Semua <span class="chip-n">${state.accounts.length}</span></button>`]
+    .concat(groups.map((g) => `<button class="chip ${g === groupFilter ? "on" : ""}" data-group="${esc(g)}" title="Tampilkan hanya akun di grup ${esc(g)}">${esc(g)} <span class="chip-n">${groupCount(g)}</span></button>`))
+    .join("") +
+    `<button class="chip ghost" data-manage-groups="1" title="Buat grup, atur akun di grup, ganti nama atau hapus grup">${groups.length ? "⚙ Grup" : "+ Buat grup"}</button>` +
+    (groupFilter ? `<button class="chip ghost" data-sleep-group="${esc(groupFilter)}" title="Tutup semua akun di grup ini untuk menghemat memori">💤 Tidurkan grup</button>` : "");
 }
 
 // Akun tanpa data token (atau bukan Muse) selalu di bawah.
@@ -712,6 +720,7 @@ function bind() {
   $("btn-split").onclick = toggleSplit;
   $("btn-swap").onclick = () => call("swap_split").catch(() => {});
   $("btn-cards").onclick = showCards;
+  $("btn-groups").onclick = showGroups;
   $("btn-broadcast").onclick = () => showBroadcast();
   $("btn-mini").onclick = toggleMini;
   $("btn-lock").onclick = lockNow;
@@ -720,6 +729,7 @@ function bind() {
   $("group-bar").addEventListener("click", (e) => {
     const sleep = e.target.closest("[data-sleep-group]");
     if (sleep) { call("hibernate_group", { group: sleep.dataset.sleepGroup }).then(() => toast("Grup ditidurkan")).catch(() => {}); return; }
+    if (e.target.closest("[data-manage-groups]")) { showGroups(); return; }
     const b = e.target.closest("[data-group]");
     if (b) { groupFilter = b.dataset.group; render(); }
   });
@@ -940,6 +950,86 @@ function showPinDialog() {
 }
 
 // ------------------------------------------------- kartu teks & kirim teks
+// ------------------------------------------------------------------ grup
+function showGroups() {
+  const groups = groupNames();
+  const ungrouped = state.accounts.filter((a) => !a.group).length;
+  openModal(
+    `<h2>Grup akun</h2>
+     <p class="small">Kelompokkan akun ke dalam grup. Klik nama grup di sini atau di bilah grup untuk menampilkan hanya akun di grup itu.</p>
+     <div class="cards groups">${groups.length ? groups.map((g) => `
+       <div class="card-row" data-g="${esc(g)}">
+         <div class="card-main"><div class="card-title">${esc(g)}</div>
+           <div class="card-text">${groupCount(g)} akun: ${esc(state.accounts.filter((a) => a.group === g).map((a) => a.label).join(", ").slice(0, 160))}</div></div>
+         <div class="card-acts">
+           <button class="btn btn-sm btn-primary" data-gact="show">Tampilkan</button>
+           <button class="btn btn-sm" data-gact="edit">Atur akun &amp; nama</button>
+           <button class="btn btn-sm btn-ghost" data-gact="del">Hapus grup</button>
+         </div>
+       </div>`).join("") : '<div class="empty">Belum ada grup. Tekan “+ Grup baru”.</div>'}</div>
+     <p class="small">${ungrouped} akun belum masuk grup.</p>
+     <div class="modal-actions"><button class="btn" id="m-new">+ Grup baru</button><button class="btn btn-primary" id="m-cancel">Tutup</button></div>`,
+    (m) => {
+      m.querySelector("#m-cancel").onclick = closeModal;
+      m.querySelector("#m-new").onclick = () => editGroup(null);
+      m.querySelector(".groups").onclick = (e) => {
+        const b = e.target.closest("[data-gact]");
+        if (!b) return;
+        const g = b.closest("[data-g]").dataset.g;
+        if (b.dataset.gact === "show") { groupFilter = g; closeModal(); render(); }
+        else if (b.dataset.gact === "edit") editGroup(g);
+        else if (b.dataset.gact === "del") {
+          confirmDialog(`Hapus grup ${g}?`, `${groupCount(g)} akun di grup ini tetap ada, hanya keluar dari grup.`, "Hapus grup", async () => {
+            await call("rename_group", { old: g, new: "" });
+            if (groupFilter === g) { groupFilter = ""; render(); }
+            showGroups();
+          });
+        }
+      };
+    }
+  );
+}
+
+// Buat grup baru atau ubah grup: nama dan akun anggotanya.
+function editGroup(group) {
+  const pre = new Set(group ? state.accounts.filter((a) => a.group === group).map((a) => a.id) : []);
+  openModal(
+    `<h2>${group ? "Ubah grup" : "Grup baru"}</h2>
+     <div class="field"><label for="g-name">Nama grup</label><input type="text" id="g-name" maxlength="30" placeholder="Contoh: Kerja, Klien A" value="${esc(group || "")}" /></div>
+     <div class="field"><label>Akun di grup ini <span class="small" id="g-count"></span></label>
+       <div class="pick-list checks">${state.accounts.map((a) => `<label class="check"><input type="checkbox" value="${esc(a.id)}" ${pre.has(a.id) ? "checked" : ""}/> <span class="dot" style="background:${esc(a.color)}"></span>${esc(a.label)} <span class="small">${a.group && a.group !== group ? "· sekarang di " + esc(a.group) : ""}</span></label>`).join("")}</div></div>
+     <p class="small">Satu akun hanya masuk satu grup. Akun yang dicentang dari grup lain akan pindah ke grup ini.</p>
+     <div class="modal-actions"><button class="btn btn-ghost" id="m-back">Kembali</button><button class="btn btn-primary" id="m-save">Simpan</button></div>`,
+    (m) => {
+      const count = () => { m.querySelector("#g-count").textContent = `(${m.querySelectorAll(".checks input:checked").length} dipilih)`; };
+      count();
+      m.querySelector(".checks").onchange = count;
+      m.querySelector("#m-back").onclick = showGroups;
+      m.querySelector("#g-name").focus();
+      m.querySelector("#m-save").onclick = async () => {
+        const name = m.querySelector("#g-name").value.trim();
+        const ids = Array.from(m.querySelectorAll(".checks input:checked")).map((x) => x.value);
+        if (!name) { toast("Nama grup wajib diisi.", true); return; }
+        if (!ids.length) { toast("Pilih minimal satu akun untuk grup ini.", true); return; }
+        if (name !== group && groupNames().includes(name)) {
+          toast(`Grup ${name} sudah ada. Pakai nama lain, atau atur akun lewat grup ${name}.`, true);
+          return;
+        }
+        try {
+          if (group && name !== group) {
+            // Saringan ikut nama baru, supaya daftar tetap menampilkan grup ini.
+            if (groupFilter === group) groupFilter = name;
+            await call("rename_group", { old: group, new: name });
+          }
+          await call("set_group_members", { group: name, ids });
+          toast(`Grup ${name} disimpan`);
+          showGroups();
+        } catch (_) { /* pesan sudah tampil */ }
+      };
+    }
+  );
+}
+
 function showCards() {
   const cards = state.cards || [];
   const active = state.accounts.find((a) => a.id === state.activeId);
@@ -1048,6 +1138,7 @@ function showPalette() {
   const actions = [
     ["Tambah akun", () => showAccountDialog(null)],
     ["Bagi layar", toggleSplit],
+    ["Grup akun", showGroups],
     ["Kartu teks", showCards],
     ["Kirim teks ke beberapa akun", () => showBroadcast()],
     ["Segarkan kuota", () => refreshQuota(null)],

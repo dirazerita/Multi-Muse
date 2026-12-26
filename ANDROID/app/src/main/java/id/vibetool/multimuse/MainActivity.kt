@@ -395,6 +395,30 @@ class AppController(private val activity: MainActivity) {
         commit(data.copy(accounts = data.accounts.map { if (it.group == old) it.copy(group = n) else it }))
     }
 
+    /**
+     * Atur anggota grup: akun di [ids] masuk grup [group], anggota lama yang
+     * tidak dipilih dikeluarkan dari grup itu. Mengembalikan pesan galat atau null.
+     */
+    fun setGroupMembers(group: String, ids: Set<String>): String? {
+        val g = clampText(group, 30)
+        if (g.isEmpty()) return "Nama grup wajib diisi."
+        if (ids.isEmpty()) return "Pilih minimal satu akun untuk grup ini."
+        commit(
+            data.copy(
+                accounts = data.accounts.map {
+                    when {
+                        it.id in ids -> it.copy(group = g)
+                        it.group == g -> it.copy(group = "")
+                        else -> it
+                    }
+                },
+            ),
+        )
+        return null
+    }
+
+    fun groupNames(): List<String> = data.accounts.map { it.group }.filter { it.isNotEmpty() }.distinct().sorted()
+
     /** Tempelkan WebView akun aktif ke wadah tampilan. */
     fun attach(container: FrameLayout) {
         val wv = activeId?.let { pool.get(it) }

@@ -302,40 +302,110 @@ fun AutomationDialog(app: AppController, onDone: () -> Unit) {
 // ================================================================ grup
 
 @Composable
-fun GroupsDialog(app: AppController, onPick: (String) -> Unit, onDone: () -> Unit) {
+fun GroupsDialog(app: AppController, onPick: (String) -> Unit, onRenamed: (String, String) -> Unit, onDone: () -> Unit) {
     val p = LocalPal.current
     val groups = app.data.accounts.groupBy { it.group }.filterKeys { it.isNotEmpty() }.toSortedMap()
+    // null = daftar grup; "" = grup baru; nama = ubah grup itu.
     var editing by remember { mutableStateOf<String?>(null) }
-    var name by remember { mutableStateOf("") }
+    var confirmDelete by remember { mutableStateOf<String?>(null) }
+    val e = editing
+    if (e != null) {
+        GroupEditor(app, e.ifEmpty { null }, onRenamed = onRenamed) { editing = null }
+        return
+    }
+    confirmDelete?.let { g ->
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text("Hapus grup $g?") },
+            text = { Text("${groups[g]?.size ?: 0} akun di grup ini tetap ada, hanya keluar dari grup.") },
+            confirmButton = { Button(onClick = { app.renameGroup(g, ""); onRenamed(g, ""); confirmDelete = null }) { Text("Hapus grup") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Batal") } },
+        )
+        return
+    }
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text("Grup akun") },
         text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Hint("Atur grup tiap akun lewat Ubah akun. Di sini kamu bisa melihat, mengganti nama atau menghapus grup.")
-                if (groups.isEmpty()) Text("Belum ada grup.", color = p.muted)
+            Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Hint("Kelompokkan akun ke dalam grup. Ketuk Tampilkan, atau nama grup di halaman Akun, untuk melihat hanya akun di grup itu.")
+                if (groups.isEmpty()) Text("Belum ada grup. Ketuk + Grup baru.", color = p.muted)
                 groups.forEach { (g, list) ->
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.cardAlt).padding(10.dp)) {
-                        if (editing == g) {
-                            OutlinedTextField(name, { name = it.take(30) }, label = { Text("Nama baru") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            Row {
-                                TextButton(onClick = { app.renameGroup(g, name); editing = null }) { Text("Simpan") }
-                                TextButton(onClick = { editing = null }) { Text("Batal") }
-                            }
-                        } else {
-                            Text(g, fontWeight = FontWeight.SemiBold, color = p.text)
-                            Hint("${list.size} akun: " + list.joinToString(", ") { it.label })
-                            FlowRow {
-                                TextButton(onClick = { onPick(g) }) { Text("Tampilkan") }
-                                TextButton(onClick = { editing = g; name = g }) { Text("Ganti nama") }
-                                TextButton(onClick = { app.renameGroup(g, "") }) { Text("Hapus grup", color = Bad) }
+                        Text("$g (${list.size})", fontWeight = FontWeight.SemiBold, color = p.text)
+                        Hint(list.joinToString(", ") { it.label })
+                        FlowRow {
+                            TextButton(onClick = { onPick(g) }) { Text("Tampilkan") }
+                            TextButton(onClick = { editing = g }) { Text("Atur akun & nama") }
+                            TextButton(onClick = { confirmDelete = g }) { Text("Hapus grup", color = Bad) }
+                        }
+                    }
+                }
+                Hint("${app.data.accounts.count { it.group.isEmpty() }} akun belum masuk grup.")
+            }
+        },
+        confirmButton = { Button(onClick = onDone) { Text("Tutup") } },
+        dismissButton = { TextButton(onClick = { editing = "" }) { Text("+ Grup baru") } },
+    )
+}
+
+/** Buat grup baru atau ubah grup: nama dan akun anggotanya. */
+@Composable
+private fun GroupEditor(app: AppController, group: String?, onRenamed: (String, String) -> Unit, onDone: () -> Unit) {
+    val p = LocalPal.current
+    var name by remember { mutableStateOf(group ?: "") }
+    var picked by remember { mutableStateOf(app.data.accounts.filter { group != null && it.group == group }.map { it.id }.toSet()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val accounts = sortedAccounts(app.data.accounts)
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(if (group == null) "Grup baru" else "Ubah grup") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(name, { name = it.take(30) }, label = { Text("Nama grup") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("Akun di grup ini (${picked.size} dipilih)", fontSize = 13.sp, color = p.text)
+                Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                    accounts.forEach { a ->
+                        val on = a.id in picked
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { picked = if (on) picked - a.id else picked + a.id },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(on, null)
+                            Column(Modifier.weight(1f)) {
+                                Text(a.label, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (a.group.isNotEmpty() && a.group != group) Hint("sekarang di ${a.group}")
                             }
                         }
                     }
                 }
+                Hint("Satu akun hanya masuk satu grup. Akun yang dicentang dari grup lain akan pindah ke grup ini.")
+                error?.let { Text(it, color = Bad, fontSize = 13.sp) }
             }
         },
-        confirmButton = { Button(onClick = onDone) { Text("Tutup") } },
+        confirmButton = {
+            Button(onClick = {
+                val n = clampText(name, 30)
+                error = when {
+                    n.isEmpty() -> "Nama grup wajib diisi."
+                    picked.isEmpty() -> "Pilih minimal satu akun untuk grup ini."
+                    n != group && n in app.groupNames() -> "Grup $n sudah ada. Pakai nama lain, atau atur akun lewat grup $n."
+                    else -> null
+                }
+                if (error == null) {
+                    if (group != null && n != group) {
+                        app.renameGroup(group, n)
+                        onRenamed(group, n)
+                    }
+                    error = app.setGroupMembers(n, picked)
+                    if (error == null) {
+                        app.toast("Grup $n disimpan")
+                        onDone()
+                    }
+                }
+            }) { Text("Simpan") }
+        },
+        dismissButton = { TextButton(onClick = onDone) { Text("Kembali") } },
     )
 }
 

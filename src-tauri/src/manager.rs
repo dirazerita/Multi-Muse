@@ -996,6 +996,46 @@ impl AppManager {
   }
 
   /// Tutup semua tampilan akun dalam satu grup (sesi login tetap ada).
+  /// Ganti nama grup untuk semua anggotanya. Nama baru kosong = hapus grup
+  /// (akun tetap ada, hanya keluar dari grup).
+  pub fn rename_group(&self, old: &str, new: &str) -> Result<(), String> {
+    let old = store::clamp_text(old, 30);
+    if old.is_empty() {
+      return Err("Nama grup lama kosong.".into());
+    }
+    let new = store::clamp_text(new, 30);
+    let mut st = self.lock();
+    let mut n = 0;
+    for a in st.store.accounts.iter_mut().filter(|a| a.group == old) {
+      a.group = new.clone();
+      n += 1;
+    }
+    if n == 0 {
+      return Err("Grup tidak ditemukan.".into());
+    }
+    Self::save_locked(&mut st);
+    Ok(())
+  }
+
+  /// Atur anggota grup: akun di [ids] masuk grup, anggota lama yang tidak
+  /// dipilih dikeluarkan dari grup itu.
+  pub fn set_group_members(&self, group: &str, ids: &[String]) -> Result<(), String> {
+    let group = store::clamp_text(group, 30);
+    if group.is_empty() {
+      return Err("Nama grup wajib diisi.".into());
+    }
+    let mut st = self.lock();
+    for a in st.store.accounts.iter_mut() {
+      if ids.iter().any(|id| id == &a.id) {
+        a.group = group.clone();
+      } else if a.group == group {
+        a.group.clear();
+      }
+    }
+    Self::save_locked(&mut st);
+    Ok(())
+  }
+
   pub fn hibernate_group(&self, app: &AppHandle, group: &str) {
     let mut st = self.lock();
     let ids: Vec<String> = st

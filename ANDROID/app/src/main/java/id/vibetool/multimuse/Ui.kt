@@ -270,7 +270,11 @@ fun MainScreen(app: AppController, onExport: () -> Unit, onImport: () -> Unit) {
         DialogState.Theme -> ThemeDialog(app) { dialog = DialogState.None }
         DialogState.Sound -> SoundDialog(app) { dialog = DialogState.None }
         DialogState.Automation -> AutomationDialog(app) { dialog = DialogState.None }
-        DialogState.Groups -> GroupsDialog(app, onPick = { g -> dialog = DialogState.None; actions.filterGroup(g) }) { dialog = DialogState.None }
+        DialogState.Groups -> GroupsDialog(
+            app,
+            onPick = { g -> dialog = DialogState.None; actions.filterGroup(g) },
+            onRenamed = { old, new -> if (groupFilter == old) groupFilter = new },
+        ) { dialog = DialogState.None }
         DialogState.Sessions -> SessionsDialog(app) { dialog = DialogState.None }
         DialogState.Health -> HealthDialog(app) { dialog = DialogState.None }
         DialogState.Backup -> BackupDialog(onExport, onImport) { dialog = DialogState.None }
@@ -551,8 +555,22 @@ private fun AccountsScreen(
                 SearchField(query) { query = it; toTop() }
                 SpacerH(10.dp)
             }
-            if (groups.isNotEmpty()) {
-                SegmentBar(listOf("" to "Semua") + groups.map { it to it }, g) { setGroup(it); toTop() }
+            if (all.isNotEmpty()) {
+                // Bilah grup selalu tampil: ketuk nama grup untuk melihat akunnya saja.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        SegmentBar(
+                            listOf("" to "Semua ${all.size}") + groups.map { gr -> gr to "$gr ${all.count { it.group == gr }}" },
+                            g,
+                        ) { setGroup(it); toTop() }
+                    }
+                    SpacerW(8.dp)
+                    Text(
+                        if (groups.isEmpty()) "+ Grup" else "⚙ Grup", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.accent, maxLines = 1,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(p.accentSoft).clickable { ui.dialog(DialogState.Groups) }
+                            .semantics { contentDescription = "Kelola grup" }.padding(horizontal = 12.dp, vertical = 9.dp),
+                    )
+                }
                 SpacerH(8.dp)
             }
             if (known.isNotEmpty()) {
