@@ -69,7 +69,7 @@ data class ConnProfile(
 data class HostKeyAlert(val profileId: String, val known: String, val got: String)
 
 /** off | starting | connecting | online | offline | error */
-data class ConnStatus(
+data class GateStatus(
     val state: String = "off",
     val message: String = "",
     val ip: String = "",
@@ -120,7 +120,7 @@ object ConnGate {
         private set
     var activeId by mutableStateOf<String?>(null)
         private set
-    var status by mutableStateOf(ConnStatus())
+    var status by mutableStateOf(GateStatus())
         private set
     /** Pesan bila file profil tidak bisa dibuka. */
     var loadError by mutableStateOf<String?>(null)
@@ -364,7 +364,7 @@ object ConnGate {
         }
         if (id == null) {
             stop()
-            status = ConnStatus()
+            status = GateStatus()
             clearOverride(onApplied)
         } else {
             applyOverride { startActive(); onApplied?.invoke() }
@@ -408,7 +408,7 @@ object ConnGate {
                 done()
             }
         } catch (e: Exception) {
-            status = ConnStatus("error", "Proxy WebView tidak bisa dipasang: ${e.message}")
+            status = GateStatus("error", "Proxy WebView tidak bisa dipasang: ${e.message}")
         }
     }
 
@@ -467,18 +467,18 @@ object ConnGate {
         val profile = synchronized(lock) { raw.firstOrNull { it.optString("id") == id }?.let { JSONObject(it.toString()) } } ?: return
         val gate = gatePath
         if (gate == null) {
-            status = ConnStatus("error", MISSING)
+            status = GateStatus("error", MISSING)
             return
         }
         ensurePort()
         val myRun = ++run
         reloadPending = true
-        status = ConnStatus("starting")
+        status = GateStatus("starting")
         val dns = dnsServers()
         val p = try {
             ProcessBuilder(gate.absolutePath, "run").start()
         } catch (e: Exception) {
-            status = ConnStatus("error", "Komponen koneksi tidak bisa dijalankan: ${e.message}")
+            status = GateStatus("error", "Komponen koneksi tidak bisa dijalankan: ${e.message}")
             return
         }
         process = p
