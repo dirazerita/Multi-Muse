@@ -1,0 +1,4 @@
+Status: BELUM tersambung
+Permintaan ke muse.ai yang lewat server VLESS uji: 0
+0
+Server dimatikan: status TIDAK berubah
