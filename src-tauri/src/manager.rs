@@ -4,6 +4,7 @@
 //! `Mutex` di sini. Semua perubahan dijalankan dari perintah async atau
 //! tugas latar, sehingga tidak ada deadlock saat membuat/memindah webview.
 
+use crate::conn::{ConnManager, ConnView};
 use crate::quota::{self, ReadOutcome};
 use crate::store::{self, Account, Paths, StoreFile};
 use serde::Serialize;
@@ -24,6 +25,16 @@ pub const SIDEBAR_COLLAPSED_WIDTH: f64 = 68.0;
 pub const TOPBAR_HEIGHT: f64 = 52.0;
 
 pub const BRAND_LINE: &str = "Dibuat Oleh Harindra Darmawan · By Vibetool.Id";
+
+/// Argumen WebView2 untuk tampilan akun yang memakai koneksi bersama.
+/// Semua lalu lintas lewat proxy lokal; WebRTC tidak boleh lewat jalur lain.
+fn proxy_browser_args(port: u16) -> String {
+  format!(
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+     --proxy-server=http://127.0.0.1:{port} \
+     --force-webrtc-ip-handling-policy=disable_non_proxied_udp"
+  )
+}
 
 /// Domain yang boleh membuka jendela pop-up di dalam sesi akun (biasanya
 /// untuk proses login). Tautan lain dibuka di browser bawaan Windows.
@@ -123,6 +134,7 @@ struct Inner {
 
 pub struct AppManager {
   inner: Mutex<Inner>,
+  pub conn: Arc<ConnManager>,
 }
 
 #[derive(Serialize)]
@@ -143,12 +155,16 @@ pub struct Snapshot {
   pub data_dir: String,
   pub portable: bool,
   pub notice: Option<String>,
+  pub conn: ConnView,
 }
 
 impl AppManager {
   pub fn new(paths: Paths) -> Arc<Self> {
     let store = store::load(&paths.store_path);
+    let conn = ConnManager::new(paths.data_dir.clone());
+    ConnManager::register(&conn);
     let mgr = Arc::new(Self {
+      conn,
       inner: Mutex::new(Inner {
         paths,
         store,
@@ -223,13 +239,18 @@ impl AppManager {
       data_dir: st.paths.data_dir.to_string_lossy().to_string(),
       portable: st.paths.portable,
       notice: st.notice.clone(),
+      conn: ConnView::default(),
     }
   }
 
   pub fn snapshot(&self) -> Snapshot {
-    let mut st = self.lock();
-    let snap = Self::snapshot_locked(&st);
-    st.notice = None;
+    let mut snap = {
+      let mut st = self.lock();
+      let snap = Self::snapshot_locked(&st);
+      st.notice = None;
+      snap
+    };
+    snap.conn = self.conn.view();
     snap
   }
 
@@ -435,7 +456,7 @@ impl AppManager {
   }
 
   /// Buat webview terisolasi untuk akun (tersembunyi dulu).
-  fn create_webview_locked(app: &AppHandle, st: &mut Inner, acc: &Account) -> Result<(), String> {
+  fn create_webview_locked(app: &AppHandle, st: &mut Inner, acc: &Account, proxy_port: Option<u16>) -> Result<(), String> {
     let profile_dir = st
       .paths
       .profile_dir(&acc.profile_id)
@@ -449,8 +470,12 @@ impl AppManager {
       .ok_or("Jendela utama tidak ditemukan.")?;
     let site = Url::parse(&acc.url).unwrap_or_else(|_| Url::parse(HOME_URL).expect("home url"));
     let site_host = site.host_str().unwrap_or("").to_ascii_lowercase();
-    let builder = tauri::webview::WebviewBuilder::new(label.clone(), WebviewUrl::External(site))
-    .data_directory(profile_dir)
+    let mut builder = tauri::webview::WebviewBuilder::new(label.clone(), WebviewUrl::External(site))
+    .data_directory(profile_dir);
+    if let Some(port) = proxy_port {
+      builder = builder.additional_browser_args(&proxy_browser_args(port));
+    }
+    let builder = builder
     .on_new_window(move |url, _features| {
       if is_popup_allowed(&url) || is_same_site(&url, &site_host) {
         tauri::webview::NewWindowResponse::Allow
@@ -500,7 +525,7 @@ impl AppManager {
       st.split_id = st.active_id.clone();
     }
     if !st.open.contains_key(id) {
-      Self::create_webview_locked(app, &mut st, &acc)?;
+      Self::create_webview_locked(app, &mut st, &acc, self.conn.proxy_port())?;
     } else {
       let now = store::now_ms();
       if let Some(job) = st.jobs.get_mut(id) {
@@ -590,7 +615,7 @@ impl AppManager {
           return Err("Kuota hanya tersedia untuk akun muse.ai.".into());
         }
         if !st.open.contains_key(id) {
-          Self::create_webview_locked(app, &mut st, &acc)?;
+          Self::create_webview_locked(app, &mut st, &acc, self.conn.proxy_port())?;
           let pos = st.mru.len().min(1);
           st.mru.insert(pos, id.to_string());
           Self::evict_except_locked(app, &mut st, Some(id));
@@ -784,6 +809,56 @@ impl AppManager {
     }
   }
 
+  /// Koneksi dinyalakan/dimatikan: tampilan akun dibuat ulang dengan atau
+  /// tanpa proxy (pengaturan proxy WebView2 hanya bisa diatur saat dibuat).
+  pub fn apply_proxy_change(self: &Arc<Self>, app: &AppHandle) {
+    let (active, split) = {
+      let mut st = self.lock();
+      let active = st.active_id.clone();
+      let split = st.split_id.clone();
+      let ids: Vec<String> = st.open.keys().cloned().collect();
+      for id in ids {
+        Self::close_webview_locked(app, &mut st, &id);
+      }
+      Self::apply_layout_locked(app, &st);
+      (active, split)
+    };
+    let _ = app.emit_to(MANAGER_WEBVIEW, STATE_EVENT, ());
+    let me = Arc::clone(self);
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+      // Proses browser lama perlu sesaat untuk berhenti sebelum folder
+      // profil yang sama bisa dibuka dengan pengaturan baru.
+      if let Some(id) = active {
+        for _ in 0..12 {
+          tokio::time::sleep(Duration::from_millis(700)).await;
+          if me.is_locked() || me.switch_account(&app, &id).is_ok() {
+            break;
+          }
+        }
+      }
+      if let Some(id) = split {
+        for _ in 0..12 {
+          tokio::time::sleep(Duration::from_millis(700)).await;
+          if me.is_locked() || me.set_split(&app, Some(&id)).is_ok() {
+            break;
+          }
+        }
+      }
+      let _ = app.emit_to(MANAGER_WEBVIEW, STATE_EVENT, ());
+    });
+  }
+
+  /// Muat ulang semua halaman akun yang terbuka (setelah koneksi siap).
+  pub fn reload_open(&self, app: &AppHandle) {
+    let st = self.lock();
+    for label in st.open.values() {
+      if let Some(wv) = app.get_webview(label) {
+        let _ = wv.eval("location.reload()");
+      }
+    }
+  }
+
   /// Tutup tampilan akun untuk membebaskan memori (sesi login tetap ada).
   pub fn close_account(&self, app: &AppHandle, id: &str) {
     let mut st = self.lock();
@@ -956,7 +1031,7 @@ impl AppManager {
         }
         let acc = Self::find_account(&st, id)?;
         if !st.open.contains_key(id) {
-          Self::create_webview_locked(app, &mut st, &acc)?;
+          Self::create_webview_locked(app, &mut st, &acc, self.conn.proxy_port())?;
         }
         st.mru.retain(|x| x != id);
         let pos = st.mru.len().min(1);
@@ -1241,7 +1316,7 @@ impl AppManager {
       for id in &ids {
         let acc = Self::find_account(&st, id)?;
         if !st.open.contains_key(id) {
-          Self::create_webview_locked(app, &mut st, &acc)?;
+          Self::create_webview_locked(app, &mut st, &acc, self.conn.proxy_port())?;
           let pos = st.mru.len().min(1);
           st.mru.insert(pos, id.clone());
         }

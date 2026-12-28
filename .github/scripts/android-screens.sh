@@ -95,4 +95,63 @@ adb shell input keyevent KEYCODE_BACK
 shot broadcast 4-kirim
 shot compare 5-bandingkan
 shot more 6-lainnya
+
+# ---------------------------------------------------------------- Koneksi
+# Uji menu Koneksi dengan server VLESS sungguhan di mesin CI (10.0.2.2).
+# Hasilnya dicatat di koneksi-uji.txt.
+REPORT="$OUT/koneksi-uji.txt"
+: > "$REPORT"
+tap_text "Koneksi"
+sleep 3
+adb exec-out screencap -p > "$OUT/10-koneksi.png"
+tap_desc "Tambah SSH"
+sleep 2
+adb exec-out screencap -p > "$OUT/11-koneksi-form-ssh.png"
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+tap_desc "Tambah VLESS"
+sleep 2
+tap_desc "Tautan"
+sleep 1
+adb shell "input text 'vless://6c9a1f2e-4b3d-4e5f-8a7b-1c2d3e4f5a6b@10.0.2.2:10086?type=tcp&security=none#CI-VLESS'"
+sleep 1
+# Tutup papan ketik (bila tampil) tanpa menutup dialog.
+if adb shell dumpsys input_method | grep -q "mInputShown=true"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
+adb exec-out screencap -p > "$OUT/12-koneksi-form-vless.png"
+tap_desc "Simpan profil"
+sleep 4
+adb exec-out screencap -p > "$OUT/13-koneksi-profil.png"
+tap_desc "Pakai profil"
+sleep 12
+adb exec-out screencap -p > "$OUT/14-koneksi-tersambung.png"
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+adb exec-out cat /sdcard/ui.xml > /tmp/ui.xml
+if grep -q "Tersambung lewat CI-VLESS" /tmp/ui.xml; then echo "Status: tersambung lewat CI-VLESS" >> "$REPORT"; else echo "Status: BELUM tersambung" >> "$REPORT"; fi
+grep -o 'IP keluar [0-9.]*' /tmp/ui.xml | head -1 | sed 's/[0-9]*\.[0-9]*\.[0-9]*\.[0-9]*/(IP mesin CI)/' >> "$REPORT" || true
+# Buka satu akun: halamannya harus lewat server VLESS (tercatat di log server).
+: > /tmp/xray-access.log.before; cp /tmp/xray-access.log /tmp/xray-access.log.before 2>/dev/null || true
+adb shell am start -W -n $PKG/.MainActivity --es tab accounts >/dev/null
+sleep 3
+tap_text "Muse Kerja 01"
+sleep 20
+adb exec-out screencap -p > "$OUT/15-akun-lewat-koneksi.png"
+n=$(grep -c "muse.ai" /tmp/xray-access.log 2>/dev/null || echo 0)
+echo "Permintaan ke muse.ai yang lewat server VLESS uji: $n" >> "$REPORT"
+grep "muse.ai" /tmp/xray-access.log 2>/dev/null | sed -E 's/^[0-9\/: .]+//; s/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+:[0-9]+/x/g' | head -5 >> "$REPORT" || true
+# Server dimatikan: koneksi harus terputus dan halaman tidak dimuat langsung.
+pkill -f "/tmp/xray run" || true
+sleep 2
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+adb shell am start -W -n $PKG/.MainActivity --es tab more >/dev/null
+sleep 2
+tap_text "Koneksi"
+sleep 2
+tap_desc "Tes koneksi"
+sleep 25
+adb exec-out screencap -p > "$OUT/16-koneksi-terputus.png"
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+adb exec-out cat /sdcard/ui.xml > /tmp/ui.xml
+if grep -q "belum terhubung" /tmp/ui.xml; then echo "Server dimatikan: status berubah menjadi belum terhubung" >> "$REPORT"; else echo "Server dimatikan: status TIDAK berubah" >> "$REPORT"; fi
+cat "$REPORT"
 ls -l "$OUT"

@@ -359,3 +359,36 @@ body.light .sort-bar select { background: #fff; border-color: #d0d4e4; }
 body.light .q-tokens.high b, body.light .current-quota .cq-tok { color: #0a9d88; }
 body.light .q-tokens.mid b { color: #b07200; }
 body.light .q-tokens.low b, body.light .q-tokens.none b { color: #d23455; }
+
+/* ---------------------------------------------------------- koneksi */
+.conn-pill { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 10px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; text-align: left; }
+.conn-pill:hover { border-color: var(--accent); }
+.conn-pill .ctext { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.conn-pill .csub { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.cdot { width: 8px; height: 8px; border-radius: 50%; background: #8a8fa8; flex: none; display: inline-block; }
+.ok .cdot { background: #2ecc71; box-shadow: 0 0 0 3px rgba(46,204,113,.18); }
+.wait .cdot { background: #ffb020; }
+.bad .cdot { background: #ff5d6c; box-shadow: 0 0 0 3px rgba(255,93,108,.18); }
+.collapsed .conn-pill .ctext, .collapsed .conn-pill .csub { display: none; }
+.collapsed .conn-pill { justify-content: center; }
+.conn-flow { display: flex; align-items: center; gap: 6px; margin: 4px 0 12px; }
+.cf-node { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); max-width: 120px; text-align: center; }
+.cf-node span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 120px; }
+.cf-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--line); font-size: 18px; }
+.cf-line { flex: 1; height: 2px; background: var(--line); border-radius: 2px; margin-bottom: 18px; }
+.conn-flow.ok .cf-line { background: #2ecc71; }
+.conn-flow.bad .cf-line { background: #ff5d6c; }
+.conn-flow.wait .cf-line { background: #ffb020; }
+.conn-status { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); margin-bottom: 12px; }
+.conn-status.bad { border-color: rgba(255,93,108,.5); }
+.conn-status.ok { border-color: rgba(46,204,113,.45); }
+.cs-title { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 2px; }
+.cs-acts { display: flex; gap: 6px; flex: none; }
+.conn-alert { border: 1px solid rgba(255,176,32,.6); background: rgba(255,176,32,.08); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.card-row.on { border-color: var(--accent); }
+.row2 { display: grid; grid-template-columns: 1fr 140px; gap: 10px; }
+.row2 .field { margin-bottom: 14px; }
+.mono { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
+.small.warn { color: #ffb020; }
+pre.log { white-space: pre-wrap; word-break: break-all; max-height: 140px; overflow: auto; font-size: 11px; background: var(--panel-2); padding: 8px; border-radius: 8px; }

@@ -3,6 +3,7 @@
 //!
 //! Terinspirasi dari muse-switcher (MIT, © 2026 muse-switcher contributors).
 
+mod conn;
 mod inject;
 mod manager;
 mod quota;
@@ -323,6 +324,66 @@ async fn set_mini(app: AppHandle, webview: Webview, mgr: Mgr<'_>, on: bool) -> R
   Ok(mgr.snapshot())
 }
 
+// ------------------------------------------------------------- koneksi
+
+#[tauri::command]
+async fn conn_add_link(webview: Webview, mgr: Mgr<'_>, link: String, name: String, id: Option<String>) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  if link.len() > 16 * 1024 || name.len() > 200 {
+    return Err("Isian terlalu panjang.".into());
+  }
+  mgr.conn.add_link(&link, &name, id.as_deref())?;
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn conn_save(
+  webview: Webview,
+  mgr: Mgr<'_>,
+  id: Option<String>,
+  kind: String,
+  name: String,
+  host: String,
+  port: u32,
+  user: String,
+  password: String,
+  private_key: String,
+  passphrase: String,
+) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.conn.save_manual(id.as_deref(), &kind, &name, &host, port, &user, &password, &private_key, &passphrase)?;
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
+async fn conn_delete(webview: Webview, mgr: Mgr<'_>, id: String) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.conn.delete(&id)?;
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
+async fn conn_use(webview: Webview, mgr: Mgr<'_>, id: Option<String>) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.conn.set_active(id.as_deref())?;
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
+async fn conn_check(webview: Webview, mgr: Mgr<'_>) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.conn.check()?;
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
+async fn conn_trust_key(webview: Webview, mgr: Mgr<'_>) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.conn.trust_host_key()?;
+  Ok(mgr.snapshot())
+}
+
 pub fn run() {
   let paths = store::Paths::detect();
   let mgr = AppManager::new(paths);
@@ -377,10 +438,32 @@ pub fn run() {
         }
       });
 
+      // Koneksi bersama: tanggapi perubahan dari mm-gate.
+      let app_conn = app.handle().clone();
+      let mgr_conn = Arc::downgrade(&mgr);
+      mgr.conn.set_notify(Box::new(move |sig| {
+        let Some(m) = mgr_conn.upgrade() else { return };
+        let a = app_conn.clone();
+        match sig {
+          conn::ConnSignal::Changed => {
+            let _ = tauri::Emitter::emit_to(&a, MANAGER_WEBVIEW, manager::STATE_EVENT, ());
+          }
+          conn::ConnSignal::ProxyChanged => {
+            tauri::async_runtime::spawn(async move { m.apply_proxy_change(&a) });
+          }
+          conn::ConnSignal::Online => {
+            tauri::async_runtime::spawn(async move { m.reload_open(&a) });
+          }
+        }
+      }));
+
       // Buka kembali akun terakhir yang dipakai.
       let app_boot = app.handle().clone();
       let mgr_boot = Arc::clone(&mgr);
       tauri::async_runtime::spawn(async move {
+        // Koneksi aktif dijalankan dulu, supaya tampilan akun pertama sudah
+        // memakai proxy (tidak pernah tersambung langsung).
+        mgr_boot.conn.boot();
         mgr_boot.relayout(&app_boot);
         if let Some(id) = mgr_boot.last_active_id() {
           let _ = mgr_boot.switch_account(&app_boot, &id);
@@ -437,6 +520,12 @@ pub fn run() {
       export_backup,
       import_backup,
       set_mini,
+      conn_add_link,
+      conn_save,
+      conn_delete,
+      conn_use,
+      conn_check,
+      conn_trust_key,
     ])
     .run(tauri::generate_context!())
     .expect("Multi-Muse gagal dijalankan");

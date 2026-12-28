@@ -2,6 +2,18 @@
 
 Dibuat Oleh **Harindra Darmawan** · By **Vibetool.Id**
 
+### Baru di v0.5.0
+- **Menu Koneksi di Windows dan Android, seperti di Gemuse.** Satu jalur koneksi dipakai semua akun, dengan lima mode: **VLESS**, **VMess**, **Tunnel SSH**, **Proxy SOCKS5** dan **Proxy HTTP**.
+- **VLESS dan VMess**: tempel tautan `vless://` atau `vmess://` (format v2rayN, juga `vmess://uuid@host:port`). Transport yang didukung: TCP (juga dengan header HTTP), WebSocket, gRPC, HTTPUpgrade dan XHTTP, dengan TLS atau REALITY. Tautan yang pasti tidak jalan (HTTP/2, QUIC, mKCP, VMess alterId lama, format Shadowrocket/Quantumult) ditolak dengan alasannya.
+- **Tunnel SSH**: kata sandi atau kunci privat (OpenSSH/PEM, dengan frasa sandi). Kunci server dicatat saat pertama tersambung; bila kunci itu berubah, sambungan dihentikan dan Multi-Muse bertanya dulu sebelum mempercayai kunci baru.
+- **Proxy SOCKS5 dan HTTP**, dengan atau tanpa nama pengguna dan kata sandi.
+- **Status koneksi selalu terlihat**: tersambung, menyambung atau terputus, IP keluar dan waktu respons, plus tombol Tes koneksi. Windows: tombol 🌐 dan baris koneksi di atas daftar akun. Android: baris Koneksi di Beranda, ubin Koneksi, dan Lainnya → Koneksi.
+- **Koneksi wajib aktif**: selama koneksi dipakai, halaman Muse hanya dimuat lewat jalur itu. Bila jalurnya putus, halaman tidak dimuat langsung, dan Multi-Muse menyambung lagi sendiri.
+- **Data koneksi aman**: tautan, kata sandi dan kunci disimpan terenkripsi (Windows: DPAPI untuk pengguna Windows ini; Android: kunci Android Keystore), tidak pernah ditampilkan lagi, tidak ditulis ke log, dan tidak ikut file cadangan maupun versi web.
+- Mesin koneksinya memakai Xray-core (MPL-2.0) untuk VLESS, VMess, SOCKS5 dan HTTP. Rinciannya ada di THIRD_PARTY_NOTICES.md.
+- Ukuran unduhan bertambah karena mesin koneksi ikut di dalamnya (Windows sekitar 10 MB, APK untuk tiga jenis prosesor HP).
+- Android: ubin "Koneksi" lama yang memeriksa login semua akun sekarang bernama **Tes akun**.
+
 ### Baru di v0.4.2
 - **Menu Grup di Windows dan Android.** Buat grup, pilih akun-akunnya sekaligus, ganti nama grup, atau hapus grup (akunnya tetap ada). Satu akun masuk satu grup.
 - **Klik nama grup untuk menampilkan hanya akun di grup itu.** Bilah grup sekarang selalu tampil di atas daftar akun, lengkap dengan jumlah akun tiap grup dan tombol ⚙ Grup (atau + Buat grup).

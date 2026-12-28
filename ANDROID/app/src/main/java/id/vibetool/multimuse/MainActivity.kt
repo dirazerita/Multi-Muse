@@ -207,10 +207,25 @@ class AppController(private val activity: MainActivity) {
         protectedIds = { keepAliveIds() + busyIds },
     )
 
+    /** Layar Koneksi (VLESS, VMess, SSH, SOCKS5, HTTP) sedang tampil. */
+    var connOpen by mutableStateOf(false)
+
     init {
-        val last = data.settings.lastActiveId
-        if (data.settings.openLast && last != null && data.accounts.any { it.id == last }) switchTo(last)
-        openKeepAlive()
+        ConnGate.init(activity)
+        ConnGate.onReload = { reloadAll() }
+        // Koneksi aktif dipasang dulu, supaya halaman akun pertama tidak
+        // pernah tersambung langsung.
+        ConnGate.prepare {
+            val last = data.settings.lastActiveId
+            if (data.settings.openLast && last != null && data.accounts.any { it.id == last }) switchTo(last)
+            openKeepAlive()
+        }
+    }
+
+    /** Muat ulang semua halaman akun yang terbuka (setelah koneksi berganti). */
+    fun reloadAll() {
+        pool.openIds().forEach { pool.get(it)?.reload() }
+        tick++
     }
 
     private fun now() = System.currentTimeMillis()
@@ -250,6 +265,7 @@ class AppController(private val activity: MainActivity) {
     fun openTab(t: Tab) {
         tab = t
         browsing = false
+        connOpen = false
     }
 
     /** Buka halaman akun secara penuh. */

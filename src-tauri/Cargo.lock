@@ -1747,7 +1747,7 @@ dependencies = [
 
 [[package]]
 name = "multi-muse"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "dirs 5.0.1",
  "serde",
@@ -1758,6 +1758,7 @@ dependencies = [
  "tokio",
  "url",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

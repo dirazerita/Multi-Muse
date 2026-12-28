@@ -4,3 +4,4 @@
 /portable/
 *.tmp
 .DS_Store
+/src-tauri/binaries/

@@ -55,6 +55,7 @@ import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
@@ -242,7 +243,7 @@ fun MainScreen(app: AppController, onExport: () -> Unit, onImport: () -> Unit) {
                 bottomBar = { BottomNav(app.tab) { app.openTab(it) } },
             ) { pad ->
                 Box(Modifier.padding(pad).fillMaxSize().statusBarsPadding()) {
-                    when (app.tab) {
+                    if (app.connOpen) ConnScreen(app) { app.connOpen = false } else when (app.tab) {
                         Tab.Home -> HomeScreen(app, actions)
                         Tab.Accounts -> AccountsScreen(app, actions, groupFilter, accountsList) { groupFilter = it }
                         Tab.Broadcast -> BroadcastScreen(app)
@@ -362,6 +363,8 @@ private fun HomeScreen(app: AppController, ui: UiActions) {
                     Stat(if (keepAlive > 0) "$keepAlive" else "Mati", "Keep-Alive", p.text, Modifier.weight(1f))
                 }
             }
+            SpacerH(10.dp)
+            ConnStrip { app.connOpen = true }
         }
 
         item {
@@ -381,10 +384,10 @@ private fun HomeScreen(app: AppController, ui: UiActions) {
         item {
             SectionHeader("Alat", badge = "Baru di v${BuildConfig.VERSION_NAME}")
             TileRow {
+                ActionTile("Koneksi", Modifier.weight(1f), { app.connOpen = true }) { Icon(Icons.Filled.Lock, null, tint = p.accent, modifier = Modifier.size(19.dp)) }
                 ActionTile("Grup", Modifier.weight(1f), { ui.dialog(DialogState.Groups) }) { Icon(Icons.AutoMirrored.Filled.List, null, tint = p.accent, modifier = Modifier.size(20.dp)) }
                 ActionTile("Kirim", Modifier.weight(1f), { app.openTab(Tab.Broadcast) }) { Icon(Icons.AutoMirrored.Filled.Send, null, tint = p.accent, modifier = Modifier.size(18.dp)) }
                 ActionTile("Bandingkan", Modifier.weight(1f), { app.openTab(Tab.Compare) }) { BarsGlyph(p.accent) }
-                ActionTile("Cadangan", Modifier.weight(1f), { ui.dialog(DialogState.Backup) }) { BoxGlyph(p.accent) }
             }
         }
 
@@ -393,7 +396,7 @@ private fun HomeScreen(app: AppController, ui: UiActions) {
             TileRow {
                 ActionTile("Kesehatan", Modifier.weight(1f), { ui.dialog(DialogState.Health) }) { Icon(Icons.Filled.Favorite, null, tint = p.accent, modifier = Modifier.size(18.dp)) }
                 ActionTile("Sesi", Modifier.weight(1f), { ui.dialog(DialogState.Sessions) }) { LayersGlyph(p.accent) }
-                ActionTile("Koneksi", Modifier.weight(1f), { app.runCheck(); ui.dialog(DialogState.Health) }) { SignalGlyph(p.accent) }
+                ActionTile("Tes akun", Modifier.weight(1f), { app.runCheck(); ui.dialog(DialogState.Health) }) { SignalGlyph(p.accent) }
                 ActionTile("Pengaturan", Modifier.weight(1f), { app.openTab(Tab.More) }) { Icon(Icons.Filled.Settings, null, tint = p.accent, modifier = Modifier.size(19.dp)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -960,6 +963,18 @@ private fun BrowserScreen(app: AppController, active: Account, ui: UiActions, ct
             }
         }
         if (app.pool.isLoading(active.id)) LinearProgressIndicator(Modifier.fillMaxWidth(), color = p.accent)
+        ConnGate.active?.let { c ->
+            val st = ConnGate.status.state
+            if (st != "online") {
+                Text(
+                    if (st == "starting" || st == "connecting") "Menyambung lewat ${c.name}… Halaman dimuat setelah koneksi siap."
+                    else "Koneksi ${c.name} belum terhubung. Halaman Muse tidak dimuat langsung. Ketuk untuk memeriksa.",
+                    fontSize = 12.sp, color = Color.White,
+                    modifier = Modifier.fillMaxWidth().background(if (st == "starting" || st == "connecting") Warn else Bad)
+                        .clickable { app.closeBrowser(); app.connOpen = true }.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
         AndroidView(
             modifier = Modifier.fillMaxWidth().weight(1f).navigationBarsPadding().imePadding(),
             factory = { c -> FrameLayout(c) },
@@ -1186,6 +1201,11 @@ private fun MoreScreen(app: AppController, ui: UiActions) {
             Text("Lainnya", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = p.text)
             SpacerH(10.dp)
             SoftCard(Modifier.fillMaxWidth(), padding = 4.dp) {
+                MenuRow(
+                    "Koneksi",
+                    ConnGate.active?.let { "${connKindLabel(it.kind)} · ${it.name}" } ?: "Langsung · VLESS, VMess, SSH, SOCKS5, HTTP",
+                    { Icon(Icons.Filled.Lock, null, tint = p.accent, modifier = Modifier.size(18.dp)) },
+                ) { app.connOpen = true }
                 MenuRow("Prompt tersimpan", "${app.data.cards.size} prompt", { Icon(Icons.Filled.Create, null, tint = p.accent, modifier = Modifier.size(18.dp)) }) { ui.dialog(DialogState.Cards) }
                 MenuRow("Grup akun", "Ganti nama atau saring per grup", { Icon(Icons.AutoMirrored.Filled.List, null, tint = p.accent, modifier = Modifier.size(19.dp)) }) { ui.dialog(DialogState.Groups) }
                 MenuRow("Kesehatan akun", "Status login dan kuota semua akun", { Icon(Icons.Filled.Favorite, null, tint = p.accent, modifier = Modifier.size(17.dp)) }) { ui.dialog(DialogState.Health) }

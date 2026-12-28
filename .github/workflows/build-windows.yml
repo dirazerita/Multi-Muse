@@ -36,6 +36,27 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Setup Go (mm-gate)
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: gateway/go.mod
+          cache-dependency-path: gateway/go.sum
+
+      # mm-gate: komponen koneksi (VLESS, VMess, SSH, SOCKS5, HTTP). Diuji dengan
+      # server uji sungguhan (Xray dan SSH) di dalam tes, lalu dibangun.
+      - name: Test and build mm-gate
+        working-directory: gateway
+        shell: pwsh
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          go vet ./...
+          go test -count=1 ./...
+          New-Item -ItemType Directory -Force -Path ../src-tauri/binaries | Out-Null
+          go build -trimpath -ldflags "-s -w -buildid=" -o ../src-tauri/binaries/mm-gate-x86_64-pc-windows-msvc.exe .
+          if ($LASTEXITCODE -ne 0) { throw "build mm-gate gagal" }
+          Get-Item ../src-tauri/binaries/*.exe | Format-Table Name, Length
+
       - name: Unit tests
         working-directory: src-tauri
         run: cargo test --locked
@@ -61,6 +82,7 @@ jobs:
           $stage = "portable/Multi-Muse-$ver-Portable"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item $exe (Join-Path $stage "Multi-Muse.exe")
+          Copy-Item "src-tauri/binaries/mm-gate-x86_64-pc-windows-msvc.exe" (Join-Path $stage "mm-gate.exe")
           Set-Content -Path (Join-Path $stage "portable.flag") -Value "Mode portable Multi-Muse: data disimpan di folder MultiMuseData di samping file ini." -Encoding utf8
           Copy-Item "packaging/BACA-SAYA-PORTABLE.txt" (Join-Path $stage "BACA-SAYA.txt")
           Copy-Item "LICENSE" (Join-Path $stage "LICENSE.txt")
@@ -98,6 +120,18 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Setup Go (mm-gate)
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: gateway/go.mod
+          cache-dependency-path: gateway/go.sum
+
+      - name: Test mm-gate
+        working-directory: gateway
+        run: |
+          go vet ./...
+          go test -count=1 ./...
+
       - name: Check shared quota script
         run: |
           # Salinan skrip kuota di ANDROID harus sama dengan shared/ (dipakai Windows).
@@ -107,6 +141,7 @@ jobs:
         working-directory: ANDROID
         run: |
           chmod +x gradlew
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-}"
           ./gradlew --no-daemon assembleRelease
 
       - name: Verify APK
@@ -116,6 +151,9 @@ jobs:
           "$bt/apksigner" verify --verbose --print-certs "$apk"
           "$bt/aapt" dump badging "$apk" | grep -E "^(package|sdkVersion|targetSdkVersion|application-debuggable|testOnly)" || true
           if "$bt/aapt" dump badging "$apk" | grep -q -E "application-debuggable|testOnly"; then echo "APK tidak boleh debuggable/testOnly"; exit 1; fi
+          # Komponen koneksi harus ada untuk semua ABI.
+          unzip -l "$apk" | grep -E "lib/.*/libmmgate.so"
+          for abi in arm64-v8a armeabi-v7a x86_64; do unzip -l "$apk" | grep -q "lib/$abi/libmmgate.so" || { echo "libmmgate.so $abi tidak ada"; exit 1; }; done
 
       - name: Package APK
         run: |
@@ -131,7 +169,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/claude/project-thread-nghg4u'
         run: |
           ver=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          src=$(git ls-tree -r HEAD ANDROID | grep -v -E '\sANDROID/(APK|screenshots)/' | git hash-object --stdin)
+          src=$( (git ls-tree -r HEAD ANDROID | grep -v -E '\sANDROID/(APK|screenshots)/'; git ls-tree -r HEAD gateway) | git hash-object --stdin)
           old=$(sed -n 's/^Sumber: //p' ANDROID/APK/INFO.txt 2>/dev/null || true)
           if [ "$src" = "$old" ]; then echo "APK sudah sesuai kode, dilewati"; exit 0; fi
           rm -f ANDROID/APK/*.apk
@@ -185,11 +223,35 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Setup Go (mm-gate)
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: gateway/go.mod
+          cache-dependency-path: gateway/go.sum
+
       - name: Build debug APK
         working-directory: ANDROID
         run: |
           chmod +x gradlew
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-}"
           ./gradlew --no-daemon assembleDebug
+
+      # Server VLESS uji sungguhan (Xray) di mesin CI, untuk menguji menu
+      # Koneksi di emulator (emulator melihat mesin ini sebagai 10.0.2.2).
+      - name: Start test VLESS server
+        working-directory: gateway
+        run: |
+          go build -o /tmp/xray github.com/xtls/xray-core/main
+          cat > /tmp/xray-server.json <<'JSON'
+          {"log":{"loglevel":"warning","access":"/tmp/xray-access.log"},
+           "inbounds":[{"listen":"0.0.0.0","port":10086,"protocol":"vless",
+             "settings":{"clients":[{"id":"6c9a1f2e-4b3d-4e5f-8a7b-1c2d3e4f5a6b"}],"decryption":"none"},
+             "streamSettings":{"network":"tcp"}}],
+           "outbounds":[{"protocol":"freedom"}]}
+          JSON
+          nohup /tmp/xray run -c /tmp/xray-server.json > /tmp/xray-server.log 2>&1 &
+          sleep 2
+          cat /tmp/xray-server.log
 
       - name: Enable KVM
         run: |

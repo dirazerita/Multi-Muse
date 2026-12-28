@@ -2,7 +2,9 @@
 
 Dibuat Oleh **Harindra Darmawan** · By **Vibetool.Id**
 
-Folder ini berisi semua yang dibutuhkan versi Android: kode sumber lengkap dan APK yang siap dipasang. Folder ini berdiri sendiri, jadi cukup folder `ANDROID` saja yang dibuka di Android Studio.
+Folder ini berisi semua yang dibutuhkan versi Android: kode sumber lengkap dan APK yang siap dipasang. Cukup folder `ANDROID` saja yang dibuka di Android Studio.
+
+**Komponen koneksi (menu Koneksi: VLESS, VMess, SSH, SOCKS5, HTTP).** Komponen ini ditulis dalam bahasa Go di folder `../gateway` (di samping folder `ANDROID`) dan dibangun otomatis saat build menjadi `libmmgate.so` untuk tiap jenis prosesor. Untuk itu pasang [Go](https://go.dev/dl/) 1.27 atau lebih baru, dan sebaiknya NDK lewat **SDK Manager → SDK Tools → NDK (Side by side)**. Tanpa Go, aplikasi tetap bisa dibangun dan dipakai, hanya menu Koneksi yang memberi tahu bahwa komponennya tidak ada. APK di folder `APK/` dan di Releases selalu sudah berisi komponen ini.
 
 ## Isi folder
 
@@ -19,6 +21,8 @@ ANDROID/
         Model.kt                data akun, kuota, token, cadangan
         Quota.kt                pembaca kuota Muse
         WebPool.kt              WebView terpisah per akun
+        Conn.kt                 profil koneksi (terenkripsi) dan menjalankan mm-gate
+        ConnScreen.kt           layar Koneksi
       assets/quota-trigger.js   skrip pembaca kuota (sama dengan versi Windows)
       res/                      ikon, teks, tema
   gradle/                       versi library dan Gradle wrapper

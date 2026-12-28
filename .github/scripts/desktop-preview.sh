@@ -18,10 +18,18 @@ cat > "$PREV/mock.js" <<JS
   let st = { version: "preview", brand: "Multi-Muse", activeId: null, openIds: [], refreshingIds: [], splitId: null, locked: false, hasPin: false, mini: false, cards: [],
     settings: { maxWarm: 3, quotaMinutes: 10, sidebarCollapsed: false, hibernateMinutes: 30, theme: "dark", splitRatio: 0.5 }, dataDir: "C:/Multi-Muse", portable: false, notice: null,
     accounts: names.map((n, i) => ({ id: "a" + i, label: n[0], note: "", color: colors[i], pinned: false, url: "https://muse.ai/", group: n[1], lastUsedMs: now - i * h,
-      quota: q(10 * i, (i + 1) * 300000000, (i + 1) * 600000) })) };
+      quota: q(10 * i, (i + 1) * 300000000, (i + 1) * 600000) })),
+    conn: { activeId: "c1", state: "online", message: "", ip: "203.0.113.7", ms: 84, checkedMs: now, port: 50321, hostKeyAlert: null, gateMissing: false, logTail: [],
+      profiles: [
+        { id: "c1", name: "VPS SG", kind: "ssh", host: "sg.contoh.id", port: 22, summary: "Tunnel SSH · kata sandi", user: "muse", hasPassword: true, hasKey: false, hostKey: "SHA256:3Jx0nP4pQe8vYc0r9kM1sT2uV5wX7yZ8aB6cD4eF2gH", notes: [] },
+        { id: "c2", name: "Proxy SOCKS lokal", kind: "socks", host: "192.168.1.20", port: 1080, summary: "Proxy SOCKS5 · tanpa login", user: "", hasPassword: false, hasKey: false, hostKey: "", notes: [] },
+        { id: "c3", name: "VLESS SG", kind: "vless", host: "sg2.contoh.id", port: 443, summary: "VLESS · WebSocket · TLS", user: "", hasPassword: false, hasKey: false, hostKey: "", notes: [] },
+        { id: "c4", name: "VMess JP", kind: "vmess", host: "jp.contoh.id", port: 443, summary: "VMess · gRPC · TLS", user: "", hasPassword: false, hasKey: false, hostKey: "", notes: [] },
+        { id: "c5", name: "Proxy HTTP kantor", kind: "http", host: "proxy.kantor.id", port: 8080, summary: "Proxy HTTP · login muse", user: "muse", hasPassword: true, hasKey: false, hostKey: "", notes: [] } ] } };
   window.__TAURI__ = { core: { invoke: async (c, a) => {
     if (c === "rename_group") st = { ...st, accounts: st.accounts.map((x) => x.group === a.old ? { ...x, group: a.new } : x) };
     if (c === "set_group_members") st = { ...st, accounts: st.accounts.map((x) => a.ids.includes(x.id) ? { ...x, group: a.group } : (x.group === a.group ? { ...x, group: "" } : x)) };
+    if (c === "conn_use") st = { ...st, conn: { ...st.conn, activeId: a.id, state: a.id ? "connecting" : "off", ip: a.id ? "" : st.conn.ip } };
     return st;
   } }, event: { listen: async () => {} } };
 })();
@@ -32,11 +40,16 @@ setTimeout(() => {
   if (k === "groups") showGroups();
   if (k === "filter") { groupFilter = "Kerja"; render(); }
   if (k === "edit") editGroup("Kerja");
+  if (k === "conn") showConn();
+  if (k === "conn-ssh") editConn(state.conn.profiles[0], "ssh");
+  if (k === "conn-vless") editConn(null, "vless");
+  if (k === "conn-alert") { state.conn = { ...state.conn, state: "offline", ip: "", message: "Kunci server SSH berubah sejak terakhir tersambung. Sambungan dihentikan.",
+    hostKeyAlert: { profileId: "c1", known: "SHA256:3Jx0nP4pQe8vYc0r9kM1sT2uV5wX7yZ8aB6cD4eF2gH", got: "SHA256:Qm9vZ2xlU2VydmVyS2V5Q2hhbmdlZEJ5QXR0YWNrZXI" } }; render(); showConn(); }
 }, 300);
 JS
 sed -i 's#<script src="app.js"></script>#<script src="mock.js"></script><script src="app.js"></script><script src="after.js"></script>#' "$PREV/index.html"
 CHROME=$(command -v google-chrome || command -v chromium || command -v chromium-browser)
-for k in list filter groups edit; do
+for k in list filter groups edit conn conn-ssh conn-vless conn-alert; do
   "$CHROME" --headless=new --no-sandbox --disable-gpu --hide-scrollbars --window-size=1280,860 \
     --virtual-time-budget=4000 --screenshot="$OUT/desktop-$k.png" "file://$PREV/index.html#$k" 2>/dev/null || true
   ls -l "$OUT/desktop-$k.png"

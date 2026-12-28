@@ -36,6 +36,7 @@ Multi-Muse adalah implementasi tersendiri yang terinspirasi dari [muse-switcher]
 - **Jumlah token per akun** ("1 miliar token tersisa") dengan warna hijau/kuning/merah dibanding akun lain, total token semua akun, dan pilihan urutan **Token terbanyak** / **Token tersedikit**.
 - **Layar bagi**: dua akun berdampingan, lebar bisa diseret, kiri/kanan bisa ditukar (**Ctrl+\\**).
 - **Grup akun**: menu 🏷 Grup untuk membuat grup, memilih akun-akunnya sekaligus, mengganti nama atau menghapus grup. Klik nama grup di bilah grup untuk menampilkan hanya akun di grup itu, dan tidurkan satu grup sekaligus untuk menghemat memori.
+- **Koneksi (seperti Gemuse)**: satu jalur koneksi untuk semua akun lewat **VLESS**, **VMess**, **Tunnel SSH**, **Proxy SOCKS5** atau **Proxy HTTP**. Tempel tautan `vless://` / `vmess://` (TCP, header HTTP, WebSocket, gRPC, HTTPUpgrade, XHTTP, dengan TLS atau REALITY), atau isi alamat, port dan login. Status, IP keluar dan tombol Tes koneksi tampil di menu 🌐 Koneksi dan di atas daftar akun. Selama koneksi dipakai, halaman Muse hanya dimuat lewat jalur itu; bila putus, tidak dimuat langsung. Kunci server SSH dicatat dan Multi-Muse berhenti bila kuncinya berubah. Profil disimpan terenkripsi (Windows DPAPI) dan tidak ikut cadangan.
 - **Tidurkan otomatis** akun yang tidak dipakai setelah 15/30/60/120 menit (login tetap tersimpan).
 - **Kartu teks**: simpan teks yang sering dipakai dan sisipkan ke kolom chat akun aktif.
 - **Kirim teks ke beberapa akun**: isi teks yang sama ke kolom chat beberapa akun sekaligus. Bawaannya hanya mengisi; kirim otomatis harus dicentang sendiri.
@@ -51,7 +52,8 @@ Pintasan keyboard berlaku saat fokus ada di panel Multi-Muse (bukan di dalam hal
 
 ## Fitur versi Android
 
-- Proyek Gradle standar di folder `ANDROID/`, berdiri sendiri tanpa file dari luar folder itu: buka folder itu lewat **Android Studio → File → Open**, tunggu sinkron Gradle, lalu **Run**. Panduan lengkap ada di `ANDROID/BACA-SAYA.md`.
+- Proyek Gradle standar di folder `ANDROID/`: buka folder itu lewat **Android Studio → File → Open**, tunggu sinkron Gradle, lalu **Run**. Komponen koneksi (folder `gateway/`, bahasa Go) ikut dibangun bila [Go](https://go.dev) terpasang; tanpa Go, aplikasi tetap jadi tetapi menu Koneksi tidak bisa dipakai. Panduan lengkap ada di `ANDROID/BACA-SAYA.md`.
+- **Koneksi** yang sama dengan versi Windows (VLESS, VMess, Tunnel SSH, Proxy SOCKS5, Proxy HTTP) untuk semua akun, di Beranda dan Lainnya → Koneksi. Profil disimpan terenkripsi dengan kunci Android Keystore.
 - APK terbaru yang siap dipasang ada di `ANDROID/APK/`, diperbarui otomatis setiap kode Android berubah.
 - Banyak akun dengan **profil WebView terpisah** per akun (fitur Multi-Profile dari AndroidX WebKit). Bila WebView perangkat belum mendukungnya, aplikasi memberi tahu dan semua akun memakai satu sesi; perbarui "Android System WebView" di Play Store untuk mengaktifkannya.
 - Kuota Muse dibaca dengan skrip yang sama dengan versi Windows dan tampil di daftar akun serta bilah atas, termasuk jumlah token per akun, total token dan urutan menurut token.
@@ -70,7 +72,7 @@ Dasbor untuk hosting sendiri: daftar akun, catatan, grup, kuota yang dicatat man
 - **Rotasi akun otomatis saat kuota habis** dan **percakapan otomatis antar-akun**: aturan integritas akun Meta menyasar akun yang dijalankan otomatis untuk mengakali batas layanan.
 - **Persetujuan alat/agen otomatis** dan **agen CLI**.
 - **Mengganti identitas browser** agar login Google lolos di aplikasi: itu mengakali pemeriksaan keamanan Google. Pakai cara login lain yang ditawarkan situs.
-- **Proxy per akun**, **impor cookie dari browser**, **proxy sesi Muse di server** (seperti muse2api), sinkron cloud pihak ketiga (WebDAV), relay ke ponsel, dan pembaruan otomatis.
+- **Proxy per akun** (koneksi selalu satu untuk semua akun), **impor cookie dari browser**, **proxy sesi Muse di server** (seperti muse2api), sinkron cloud pihak ketiga (WebDAV), relay ke ponsel, dan pembaruan otomatis.
 
 ## Unduh dan pasang
 
@@ -100,10 +102,13 @@ Kebutuhan: Windows 10/11 64-bit dengan Microsoft Edge WebView2 Runtime (sudah ad
 
 ## Build dari source
 
-Butuh Windows 10/11, [Rust stable](https://rustup.rs) dan Node.js 18+ (untuk Tauri CLI).
+Butuh Windows 10/11, [Rust stable](https://rustup.rs), Node.js 18+ (untuk Tauri CLI) dan [Go](https://go.dev) 1.27+ (untuk komponen koneksi `mm-gate.exe`).
 
 ```powershell
-cd src-tauri
+cd gateway
+go test ./...
+go build -trimpath -ldflags "-s -w" -o ../src-tauri/binaries/mm-gate-x86_64-pc-windows-msvc.exe .
+cd ../src-tauri
 cargo test
 cd ..
 npx --yes @tauri-apps/cli@2 build --bundles msi
@@ -133,6 +138,8 @@ src-tauri/        aplikasi Rust (Tauri 2)
   src/store.rs    penyimpanan JSON lokal
   src/quota.rs    pembacaan kuota Muse
   src/inject.rs   mengisi teks ke kolom chat
+  src/conn.rs     profil koneksi (terenkripsi) dan menjalankan mm-gate
+gateway/          mm-gate (Go): VLESS/VMess/SOCKS5/HTTP lewat Xray-core, tunnel SSH
 ui/               panel pengelola (HTML/CSS/JS tanpa build step)
 shared/           skrip kuota bersama (Windows; salinannya dipakai Android)
 ANDROID/          proyek Android Studio (Kotlin + Jetpack Compose)

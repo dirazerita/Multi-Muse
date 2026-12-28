@@ -381,6 +381,7 @@ function render() {
   renderLock();
   if (state.locked) return;
   renderGroups();
+  renderConnPill();
 
   const list = $("account-list");
   const max = maxTokens();
@@ -511,6 +512,7 @@ async function menuAction(act, id) {
 // --------------------------------------------------------------- modals
 function openModal(html, onReady) {
   closeMenu();
+  $("modal").dataset.view = "";
   $("modal").innerHTML = html;
   $("modal-backdrop").classList.remove("hidden");
   setOverlay(true);
@@ -721,6 +723,8 @@ function bind() {
   $("btn-swap").onclick = () => call("swap_split").catch(() => {});
   $("btn-cards").onclick = showCards;
   $("btn-groups").onclick = showGroups;
+  $("btn-conn").onclick = () => showConn();
+  $("conn-pill").onclick = () => showConn();
   $("btn-broadcast").onclick = () => showBroadcast();
   $("btn-mini").onclick = toggleMini;
   $("btn-lock").onclick = lockNow;
@@ -1139,6 +1143,7 @@ function showPalette() {
     ["Tambah akun", () => showAccountDialog(null)],
     ["Bagi layar", toggleSplit],
     ["Grup akun", showGroups],
+    ["Koneksi (VLESS, VMess, SSH, SOCKS5, HTTP)", () => showConn()],
     ["Kartu teks", showCards],
     ["Kirim teks ke beberapa akun", () => showBroadcast()],
     ["Segarkan kuota", () => refreshQuota(null)],
@@ -1212,3 +1217,210 @@ window.addEventListener("DOMContentLoaded", async () => {
   // Ambil ulang sekali setelah akun terakhir dibuka otomatis saat start.
   setTimeout(() => call("get_state").catch(() => {}), 1200);
 });
+
+
+// ------------------------------------------------------------- koneksi
+// Satu jalur koneksi untuk semua akun: VLESS, VMess, Tunnel SSH, Proxy
+// SOCKS5 atau Proxy HTTP. Data rahasia (UUID, kata sandi, kunci) tidak
+// pernah dikirim ke panel ini; aplikasi menyimpannya terenkripsi.
+
+const CONN_KINDS = [
+  ["ssh", "Tunnel SSH"],
+  ["socks", "Proxy SOCKS5"],
+  ["http", "Proxy HTTP"],
+  ["vless", "VLESS"],
+  ["vmess", "VMess"],
+];
+const CONN_PORT = { ssh: 22, socks: 1080, http: 8080 };
+let connMode = null;
+
+function connKindLabel(k) {
+  return (CONN_KINDS.find(([x]) => x === k) || [k, k])[1];
+}
+
+function connActive() {
+  const c = state && state.conn;
+  if (!c || !c.activeId) return null;
+  return c.profiles.find((p) => p.id === c.activeId) || null;
+}
+
+function connStatus() {
+  const c = state.conn || {};
+  const p = connActive();
+  if (!p) return { cls: "off", title: "Langsung", line: "Tanpa koneksi tambahan. Akun tersambung langsung ke Muse." };
+  switch (c.state) {
+    case "online":
+      return { cls: "ok", title: `Tersambung lewat ${p.name}`, line: (c.ip ? `IP keluar ${c.ip}` : "IP keluar belum terbaca") + (c.ms ? ` · ${c.ms} ms` : "") };
+    case "starting":
+    case "connecting":
+      return { cls: "wait", title: `Menyambung ke ${p.name}…`, line: "Halaman Muse menunggu sampai koneksi siap." };
+    default:
+      return { cls: "bad", title: c.state === "error" ? `${p.name} gagal dijalankan` : `${p.name} terputus`, line: (c.message || "Koneksi belum tersambung.") + " Halaman Muse tidak dimuat langsung selama koneksi ini dipakai." };
+  }
+}
+
+// Kunci ringkas status koneksi: dialog Koneksi digambar ulang bila berubah.
+function connKey() {
+  const c = state.conn || {};
+  return [c.activeId, c.state, c.ip, c.ms, c.message, (c.profiles || []).length, c.hostKeyAlert ? c.hostKeyAlert.got : "", (c.logTail || []).length].join("|");
+}
+
+function renderConnPill() {
+  const m = $("modal");
+  if (m && m.dataset.view === "conn" && m.dataset.key !== connKey() && !m.querySelector("details[open]")) showConn();
+  const el = $("conn-pill");
+  if (!el || !state.conn) return;
+  const st = connStatus();
+  const p = connActive();
+  el.className = "conn-pill " + st.cls;
+  el.innerHTML = p
+    ? `<span class="cdot"></span><span class="ctext">${esc(connKindLabel(p.kind))} · ${esc(p.name)}</span><span class="csub">${st.cls === "ok" ? esc(state.conn.ip || "tersambung") : st.cls === "wait" ? "menyambung…" : "terputus"}</span>`
+    : `<span class="cdot"></span><span class="ctext">Koneksi: langsung</span><span class="csub">atur</span>`;
+  el.title = st.title + " — " + st.line;
+}
+
+function showConn() {
+  const c = state.conn || { profiles: [] };
+  const active = connActive();
+  if (connMode === null) connMode = active ? active.kind : "";
+  const st = connStatus();
+  const list = c.profiles.filter((p) => !connMode || p.kind === connMode);
+  const alert = c.hostKeyAlert;
+  const modeChips = [["", "Semua"]].concat(CONN_KINDS).map(([k, n]) =>
+    `<button class="chip ${connMode === k ? "on" : ""}" data-mode="${k}">${esc(n)}${k ? `<span class="chip-n">${c.profiles.filter((p) => p.kind === k).length}</span>` : ""}</button>`).join("");
+  openModal(
+    `<h2>Koneksi</h2>
+     <p class="small">Satu jalur koneksi dipakai semua akun. Selama koneksi dipakai, halaman Muse hanya dimuat lewat jalur ini. Bila jalurnya putus, halaman tidak dimuat langsung.</p>
+     <div class="conn-flow ${st.cls}">
+       <div class="cf-node"><span class="cf-ico">🖥</span><span>Perangkat ini</span></div>
+       <div class="cf-line"></div>
+       <div class="cf-node"><span class="cf-ico">🛰</span><span>${active ? esc(active.name) : "Langsung"}</span></div>
+       <div class="cf-line"></div>
+       <div class="cf-node"><span class="cf-ico">↗</span><span>Muse</span></div>
+     </div>
+     <div class="conn-status ${st.cls}">
+       <div><div class="cs-title"><span class="cdot"></span>${esc(st.title)}</div><div class="small">${esc(st.line)}</div></div>
+       <div class="cs-acts">${active ? `<button class="btn btn-sm" id="c-check">Tes koneksi</button><button class="btn btn-sm btn-ghost" id="c-off">Matikan</button>` : ""}</div>
+     </div>
+     ${c.gateMissing ? '<p class="small warn">Komponen koneksi (mm-gate.exe) tidak ada di folder aplikasi. Pasang ulang Multi-Muse.</p>' : ""}
+     ${alert ? `<div class="conn-alert"><strong>Kunci server SSH berubah.</strong>
+        <div class="small">Sejak terakhir tersambung, server memberi kunci yang berbeda. Bisa jadi server dipasang ulang, atau ada pihak lain di tengah jalan. Sambungan dihentikan sampai kamu memutuskan.</div>
+        <div class="small mono">Kunci lama: ${esc(alert.known)}<br>Kunci baru: ${esc(alert.got)}</div>
+        <div class="modal-actions"><button class="btn btn-sm" id="c-trust">Percayai kunci baru</button></div></div>` : ""}
+     <div class="field"><label>Mode koneksi</label><div class="chips conn-modes">${modeChips}</div></div>
+     <div class="cards conn-list">${list.length ? list.map((p) => `
+       <div class="card-row ${p.id === c.activeId ? "on" : ""}" data-pid="${esc(p.id)}">
+         <div class="card-main"><div class="card-title">${esc(p.name)} ${p.id === c.activeId ? '<span class="group-badge">dipakai</span>' : ""}</div>
+           <div class="card-text">${esc(p.summary)} · ${esc(p.host)}:${p.port}</div>
+           ${(p.notes || []).map((n) => `<div class="small warn">${esc(n)}</div>`).join("")}</div>
+         <div class="card-acts">
+           ${p.id === c.activeId ? "" : '<button class="btn btn-sm btn-primary" data-cact="use">Pakai</button>'}
+           <button class="btn btn-sm" data-cact="edit">Ubah</button>
+           <button class="btn btn-sm btn-ghost" data-cact="del">Hapus</button>
+         </div>
+       </div>`).join("") : `<div class="empty">Belum ada profil ${connMode ? esc(connKindLabel(connMode)) : "koneksi"}. Tambahkan di bawah.</div>`}</div>
+     <div class="field"><label>Tambah profil</label><div class="chips">${CONN_KINDS.map(([k, n]) => `<button class="chip ghost" data-add="${k}">+ ${esc(n)}</button>`).join("")}</div></div>
+     ${(c.logTail || []).length && active ? `<details class="small"><summary>Detail teknis</summary><pre class="log">${esc(c.logTail.join("\n"))}</pre></details>` : ""}
+     <p class="small">Profil disimpan terenkripsi untuk pengguna Windows ini dan tidak ikut file cadangan.</p>
+     <div class="modal-actions">${active ? '<button class="btn btn-ghost" id="c-direct">Pakai langsung</button>' : ""}<button class="btn btn-primary" id="m-cancel">Tutup</button></div>`,
+    (m) => {
+      m.dataset.view = "conn";
+      m.dataset.key = connKey();
+      m.querySelector("#m-cancel").onclick = closeModal;
+      const q = (sel) => m.querySelector(sel);
+      if (q("#c-check")) q("#c-check").onclick = async () => { await call("conn_check").catch(() => {}); toast("Memeriksa koneksi…"); };
+      const off = async () => { await call("conn_use", { id: null }).catch(() => {}); showConn(); };
+      if (q("#c-off")) q("#c-off").onclick = off;
+      if (q("#c-direct")) q("#c-direct").onclick = off;
+      if (q("#c-trust")) q("#c-trust").onclick = async () => { await call("conn_trust_key").catch(() => {}); showConn(); };
+      q(".conn-modes").onclick = (e) => { const b = e.target.closest("[data-mode]"); if (b) { connMode = b.dataset.mode; showConn(); } };
+      m.querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => editConn(null, b.dataset.add)));
+      q(".conn-list").onclick = async (e) => {
+        const b = e.target.closest("[data-cact]");
+        if (!b) return;
+        const id = b.closest("[data-pid]").dataset.pid;
+        const p = c.profiles.find((x) => x.id === id);
+        if (b.dataset.cact === "use") {
+          await call("conn_use", { id }).catch(() => {});
+          toast(`Semua akun kini lewat ${p.name}.`);
+          showConn();
+        } else if (b.dataset.cact === "edit") editConn(p, p.kind);
+        else if (b.dataset.cact === "del") {
+          confirmDialog(`Hapus profil ${p.name}?`, p.id === c.activeId ? "Profil ini sedang dipakai. Setelah dihapus, akun kembali tersambung langsung." : "Profil koneksi ini akan dihapus.", "Hapus", async () => {
+            await call("conn_delete", { id }).catch(() => {});
+            showConn();
+          });
+        }
+      };
+    }
+  );
+}
+
+// Tambah atau ubah satu profil koneksi.
+function editConn(p, kind) {
+  const isLink = kind === "vless" || kind === "vmess";
+  const title = (p ? "Ubah " : "Tambah ") + connKindLabel(kind);
+  const back = () => showConn();
+  if (isLink) {
+    openModal(
+      `<h2>${esc(title)}</h2>
+       <div class="field"><label for="c-link">Tautan ${esc(connKindLabel(kind))}</label>
+         <textarea id="c-link" rows="4" spellcheck="false" autocomplete="off" placeholder="${kind}://…"></textarea>
+         <div class="small">${p ? "Kosongkan bila hanya mengganti nama. Tautan lama tidak ditampilkan karena berisi data rahasia." : `Tempel tautan ${kind}:// dari penyedia server. Transport yang didukung: TCP (juga dengan header HTTP), WebSocket, gRPC, HTTPUpgrade dan XHTTP, dengan TLS atau REALITY.`}</div></div>
+       <div class="field"><label for="c-name">Nama profil</label><input type="text" id="c-name" maxlength="60" placeholder="Contoh: VPS SG" value="${esc(p ? p.name : "")}" /></div>
+       <div class="modal-actions"><button class="btn btn-ghost" id="m-back">Kembali</button><button class="btn btn-primary" id="m-save">Simpan</button></div>`,
+      (m) => {
+        m.querySelector("#m-back").onclick = back;
+        m.querySelector("#c-link").focus();
+        m.querySelector("#m-save").onclick = async () => {
+          const link = m.querySelector("#c-link").value.trim();
+          const name = m.querySelector("#c-name").value.trim();
+          if (!link && !p) { toast("Tempel tautannya dulu.", true); return; }
+          if (link && !link.toLowerCase().startsWith(kind + "://")) { toast(`Tautan ini bukan ${kind}://. Pilih jenis yang sesuai.`, true); return; }
+          try {
+            await call("conn_add_link", { link, name, id: p ? p.id : null });
+            connMode = kind;
+            showConn();
+          } catch (_) { /* pesan sudah tampil */ }
+        };
+      }
+    );
+    return;
+  }
+  const ssh = kind === "ssh";
+  openModal(
+    `<h2>${esc(title)}</h2>
+     <div class="field"><label for="c-name">Nama profil</label><input type="text" id="c-name" maxlength="60" placeholder="Contoh: VPS SG" value="${esc(p ? p.name : "")}" /></div>
+     <div class="row2">
+       <div class="field"><label for="c-host">Alamat server</label><input type="text" id="c-host" maxlength="253" placeholder="sg.contoh.com atau 1.2.3.4" value="${esc(p ? p.host : "")}" /></div>
+       <div class="field"><label for="c-port">Port</label><input type="number" id="c-port" min="1" max="65535" value="${p ? p.port : CONN_PORT[kind]}" /></div>
+     </div>
+     <div class="row2">
+       <div class="field"><label for="c-user">Nama pengguna${ssh ? "" : " (opsional)"}</label><input type="text" id="c-user" maxlength="255" autocomplete="off" value="${esc(p ? p.user : "")}" /></div>
+       <div class="field"><label for="c-pass">Kata sandi${ssh ? "" : " (opsional)"}</label><input type="password" id="c-pass" maxlength="1024" autocomplete="new-password" placeholder="${p && p.hasPassword ? "tetap yang lama" : ""}" /></div>
+     </div>
+     ${ssh ? `<div class="field"><label for="c-key">Kunci privat (opsional, ganti kata sandi)</label>
+         <textarea id="c-key" rows="3" spellcheck="false" autocomplete="off" placeholder="${p && p.hasKey ? "tetap kunci yang lama" : "-----BEGIN OPENSSH PRIVATE KEY-----"}"></textarea></div>
+       <div class="field"><label for="c-pp">Frasa sandi kunci (bila ada)</label><input type="password" id="c-pp" maxlength="1024" autocomplete="new-password" /></div>
+       <p class="small">${p && p.hostKey ? `Kunci server yang dipercaya: <span class="mono">${esc(p.hostKey)}</span>. Bila kunci server berubah, Multi-Muse berhenti dan bertanya dulu.` : "Kunci server dicatat saat pertama tersambung. Bila nanti berubah, Multi-Muse berhenti dan bertanya dulu."}</p>` : `<p class="small">${kind === "socks" ? "SOCKS5" : "Proxy HTTP"} dipakai untuk semua halaman, termasuk HTTPS.</p>`}
+     <div class="modal-actions"><button class="btn btn-ghost" id="m-back">Kembali</button><button class="btn btn-primary" id="m-save">Simpan</button></div>`,
+    (m) => {
+      m.querySelector("#m-back").onclick = back;
+      m.querySelector(p ? "#c-name" : "#c-host").focus();
+      m.querySelector("#m-save").onclick = async () => {
+        const v = (id) => (m.querySelector(id) ? m.querySelector(id).value : "");
+        const port = Number(v("#c-port"));
+        if (!v("#c-host").trim()) { toast("Alamat server wajib diisi.", true); return; }
+        if (!(port >= 1 && port <= 65535)) { toast("Port harus 1 sampai 65535.", true); return; }
+        try {
+          await call("conn_save", {
+            id: p ? p.id : null, kind, name: v("#c-name"), host: v("#c-host").trim(), port,
+            user: v("#c-user").trim(), password: v("#c-pass"), privateKey: v("#c-key"), passphrase: v("#c-pp"),
+          });
+          connMode = kind;
+          showConn();
+        } catch (_) { /* pesan sudah tampil */ }
+      };
+    }
+  );
+}
