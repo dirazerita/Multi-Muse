@@ -37,8 +37,8 @@ type Profile struct {
 	Path       string `json:"path,omitempty"`
 	HostHeader string `json:"hostHeader,omitempty"`
 	Service    string `json:"serviceName,omitempty"`
-	Mode       string `json:"mode,omitempty"` // grpc: gun|multi, xhttp: auto|packet-up|stream-up|stream-one
-	Extra      string `json:"extra,omitempty"` // xhttp: JSON "extra"
+	Mode       string `json:"mode,omitempty"`     // grpc: gun|multi, xhttp: auto|packet-up|stream-up|stream-one
+	Extra      string `json:"extra,omitempty"`    // xhttp: JSON "extra"
 	Security   string `json:"security,omitempty"` // none | tls | reality
 	SNI        string `json:"sni,omitempty"`
 	ALPN       string `json:"alpn,omitempty"`
@@ -158,27 +158,27 @@ func insecure(v string) bool {
 
 // vmessJSON adalah format v2rayN: vmess://BASE64(JSON).
 type vmessJSON struct {
-	V    any    `json:"v"`
-	PS   string `json:"ps"`
-	Add  string `json:"add"`
-	Port any    `json:"port"`
-	ID   string `json:"id"`
-	Aid  any    `json:"aid"`
-	Scy  string `json:"scy"`
-	Net  string `json:"net"`
-	Type string `json:"type"`
-	Host string `json:"host"`
-	Path string `json:"path"`
-	TLS  string `json:"tls"`
-	SNI  string `json:"sni"`
-	ALPN string `json:"alpn"`
-	FP   string `json:"fp"`
-	PBK  string `json:"pbk"`
-	SID  string `json:"sid"`
-	SPX  string `json:"spx"`
-	Mode string `json:"mode"`
-	AllowInsecure any `json:"allowInsecure"`
-	Insecure      any `json:"insecure"`
+	V             any    `json:"v"`
+	PS            string `json:"ps"`
+	Add           string `json:"add"`
+	Port          any    `json:"port"`
+	ID            string `json:"id"`
+	Aid           any    `json:"aid"`
+	Scy           string `json:"scy"`
+	Net           string `json:"net"`
+	Type          string `json:"type"`
+	Host          string `json:"host"`
+	Path          string `json:"path"`
+	TLS           string `json:"tls"`
+	SNI           string `json:"sni"`
+	ALPN          string `json:"alpn"`
+	FP            string `json:"fp"`
+	PBK           string `json:"pbk"`
+	SID           string `json:"sid"`
+	SPX           string `json:"spx"`
+	Mode          string `json:"mode"`
+	AllowInsecure any    `json:"allowInsecure"`
+	Insecure      any    `json:"insecure"`
 }
 
 func anyString(v any) string {

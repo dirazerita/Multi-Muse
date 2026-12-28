@@ -104,10 +104,11 @@ REPORT="$OUT/koneksi-uji.txt"
 tap_text "Koneksi"
 sleep 3
 adb exec-out screencap -p > "$OUT/10-koneksi.png"
-tap_desc "Tambah SSH"
+tap_desc "Tambah Tunnel SSH"
 sleep 2
 adb exec-out screencap -p > "$OUT/11-koneksi-form-ssh.png"
-adb shell input keyevent KEYCODE_BACK
+if adb shell dumpsys input_method | grep -q "mInputShown=true"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
+tap_text "Batal"
 sleep 1
 tap_desc "Tambah VLESS"
 sleep 2

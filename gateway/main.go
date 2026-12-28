@@ -68,6 +68,8 @@ type runInput struct {
 	Profile  *Profile `json:"profile"`
 	DNS      []string `json:"dns"`
 	CheckURL string   `json:"checkUrl"`
+	// Hanya untuk uji otomatis: izinkan tujuan 127.0.0.1.
+	TestAllowLoopback bool `json:"testAllowLoopback"`
 }
 
 func main() {
@@ -179,11 +181,12 @@ func cmdRun() int {
 			}
 		})
 		lp := newLocalProxy(ssh.Dial)
+		lp.allowLoopback = ri.TestAllowLoopback
 		go func() { _ = lp.Serve(ln) }()
 		go ssh.run()
 		closer = func() { lp.Close(); ssh.Close() }
 	default:
-		g, err := startXray(p, ri.Port)
+		g, err := startXray(p, ri.Port, ri.TestAllowLoopback)
 		if err != nil {
 			emit(Event{Ev: "fatal", Message: explainXray(err)})
 			return 1

@@ -123,7 +123,7 @@ func orDefault(v, d string) string {
 }
 
 // XrayConfig membangun konfigurasi Xray untuk profil.
-func XrayConfig(p *Profile, port int) ([]byte, error) {
+func XrayConfig(p *Profile, port int, allowLoopback bool) ([]byte, error) {
 	var out obj
 	switch p.Kind {
 	case "vless":
@@ -143,6 +143,14 @@ func XrayConfig(p *Profile, port int) ([]byte, error) {
 		}
 		out = obj{"tag": "proxy", "protocol": p.Kind, "settings": s}
 	}
+	rules := []any{
+		obj{"type": "field", "ip": []string{"127.0.0.0/8", "::1/128", "0.0.0.0/32"}, "outboundTag": "block"},
+		obj{"type": "field", "domain": []string{"full:localhost"}, "outboundTag": "block"},
+		obj{"type": "field", "inboundTag": []string{"in"}, "outboundTag": "proxy"},
+	}
+	if allowLoopback {
+		rules = rules[2:]
+	}
 	cfg := obj{
 		"log": obj{"loglevel": "warning", "access": "none", "dnsLog": false},
 		"inbounds": []any{obj{
@@ -152,10 +160,12 @@ func XrayConfig(p *Profile, port int) ([]byte, error) {
 			"protocol": "http",
 			"settings": obj{"allowTransparent": false},
 		}},
-		"outbounds": []any{out},
-		// Semua lalu lintas ke server terpilih; tanpa jalur langsung.
-		"routing": obj{"domainStrategy": "AsIs", "rules": []any{obj{"type": "field", "inboundTag": []string{"in"}, "outboundTag": "proxy"}}},
-		"policy": obj{"levels": obj{"0": obj{"handshake": 8, "connIdle": 300}}},
+		"outbounds": []any{out, obj{"tag": "block", "protocol": "blackhole"}},
+		// Semua lalu lintas ke server terpilih; tanpa jalur langsung. Alamat
+		// loopback ditolak, supaya halaman tidak bisa menjangkau layanan
+		// lokal di server lewat proxy ini.
+		"routing": obj{"domainStrategy": "AsIs", "rules": rules},
+		"policy":  obj{"levels": obj{"0": obj{"handshake": 8, "connIdle": 300}}},
 	}
 	return json.Marshal(cfg)
 }
@@ -164,8 +174,8 @@ type xrayGate struct {
 	inst *core.Instance
 }
 
-func startXray(p *Profile, port int) (*xrayGate, error) {
-	cfg, err := XrayConfig(p, port)
+func startXray(p *Profile, port int, allowLoopback bool) (*xrayGate, error) {
+	cfg, err := XrayConfig(p, port, allowLoopback)
 	if err != nil {
 		return nil, err
 	}

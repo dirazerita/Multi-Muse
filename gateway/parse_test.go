@@ -24,12 +24,12 @@ func TestParseLinks(t *testing.T) {
 			Profile{Kind: "vless", Host: "h.example", Port: 80, Network: "httpupgrade", Path: "/hu", HostHeader: "a.b", Security: "none"}},
 		{"vless://" + u + "@h.example:80?type=tcp&headerType=http&host=bug.com&path=%2F",
 			Profile{Kind: "vless", Host: "h.example", Port: 80, Network: "tcp", HeaderType: "http", HostHeader: "bug.com"}},
-		{"vmess://" + base64.StdEncoding.EncodeToString([]byte(`{"v":"2","ps":"Vmess SG","add":"vm.example.com","port":"443","id":"` + u + `","aid":"0","scy":"auto","net":"ws","type":"none","host":"vm.example.com","path":"/vmess","tls":"tls","sni":"vm.example.com"}`)),
+		{"vmess://" + base64.StdEncoding.EncodeToString([]byte(`{"v":"2","ps":"Vmess SG","add":"vm.example.com","port":"443","id":"`+u+`","aid":"0","scy":"auto","net":"ws","type":"none","host":"vm.example.com","path":"/vmess","tls":"tls","sni":"vm.example.com"}`)),
 			Profile{Kind: "vmess", Host: "vm.example.com", Port: 443, Network: "ws", Path: "/vmess", Security: "tls", Name: "Vmess SG", Cipher: "auto"}},
 		// tanpa "v", port angka, base64 tanpa padding
-		{"vmess://" + base64.RawStdEncoding.EncodeToString([]byte(`{"ps":"x","add":"a.example","port":8080,"id":"` + u + `","aid":0,"net":"tcp","type":"http","host":"bug.com","path":"/"}`)),
+		{"vmess://" + base64.RawStdEncoding.EncodeToString([]byte(`{"ps":"x","add":"a.example","port":8080,"id":"`+u+`","aid":0,"net":"tcp","type":"http","host":"bug.com","path":"/"}`)),
 			Profile{Kind: "vmess", Host: "a.example", Port: 8080, Network: "tcp", HeaderType: "http", HostHeader: "bug.com", Cipher: "auto"}},
-		{"vmess://" + base64.StdEncoding.EncodeToString([]byte(`{"add":"g.example","port":"443","id":"` + u + `","net":"grpc","path":"gsvc","type":"multi","tls":"tls"}`)),
+		{"vmess://" + base64.StdEncoding.EncodeToString([]byte(`{"add":"g.example","port":"443","id":"`+u+`","net":"grpc","path":"gsvc","type":"multi","tls":"tls"}`)),
 			Profile{Kind: "vmess", Host: "g.example", Port: 443, Network: "grpc", Service: "gsvc", Mode: "multi", Security: "tls"}},
 		{"vmess://" + u + "@v.example:443?type=ws&security=tls&path=%2Fp&encryption=auto#Std",
 			Profile{Kind: "vmess", Host: "v.example", Port: 443, Network: "ws", Path: "/p", Security: "tls", Name: "Std"}},
@@ -70,7 +70,7 @@ func TestParseLinks(t *testing.T) {
 		if p.UUID != u {
 			t.Errorf("uuid %q", p.UUID)
 		}
-		if _, err := XrayConfig(p, 10808); err != nil {
+		if _, err := XrayConfig(p, 10808, false); err != nil {
 			t.Errorf("config: %v", err)
 		}
 	}
@@ -80,19 +80,19 @@ func TestParseLinks(t *testing.T) {
 	}
 
 	bad := map[string]string{
-		"":                                       "kosong",
-		"https://example.com":                    "tidak dikenal",
-		"trojan://x@h:443":                       "belum didukung",
-		"vless://" + u + "@h.example:443?type=h2": "HTTP/2",
-		"vless://" + u + "@h.example:443?type=quic": "QUIC",
-		"vless://" + u + "@h.example:443?type=kcp":  "mKCP",
-		"vless://" + u + "@h.example?type=tcp":      "Port",
-		"vless://@h.example:443":                    "UUID",
+		"":                    "kosong",
+		"https://example.com": "tidak dikenal",
+		"trojan://x@h:443":    "belum didukung",
+		"vless://" + u + "@h.example:443?type=h2":          "HTTP/2",
+		"vless://" + u + "@h.example:443?type=quic":        "QUIC",
+		"vless://" + u + "@h.example:443?type=kcp":         "mKCP",
+		"vless://" + u + "@h.example?type=tcp":             "Port",
+		"vless://@h.example:443":                           "UUID",
 		"vless://" + u + "@h.example:443?security=reality": "pbk",
-		"vmess://" + base64.StdEncoding.EncodeToString([]byte(`{"add":"a","port":"1","id":"`+u+`","aid":"64"}`)): "alterId",
-		"vmess://" + base64.StdEncoding.EncodeToString([]byte("auto:"+u+"@h.example:443")) + "?remarks=x&obfs=websocket": "Shadowrocket",
+		"vmess://" + base64.StdEncoding.EncodeToString([]byte(`{"add":"a","port":"1","id":"`+u+`","aid":"64"}`)):             "alterId",
+		"vmess://" + base64.StdEncoding.EncodeToString([]byte("auto:"+u+"@h.example:443")) + "?remarks=x&obfs=websocket":     "Shadowrocket",
 		"vmess://" + base64.StdEncoding.EncodeToString([]byte(`x = vmess, h.example, 443, chacha20-ietf-poly1305, "`+u+`"`)): "Shadowrocket",
-		"vmess://%%%":                                "base64",
+		"vmess://%%%": "base64",
 	}
 	for link, want := range bad {
 		_, err := ParseLink(link)

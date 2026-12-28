@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -15,11 +16,32 @@ import (
 
 type dialFunc func(ctx context.Context, addr string) (net.Conn, error)
 
-type localProxy struct {
-	dial dialFunc
-	tr   *http.Transport
-	srv  *http.Server
+// blockedTarget menolak alamat loopback: halaman tidak boleh menjangkau
+// layanan lokal di server lewat tunnel.
+func blockedTarget(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		host = addr
+	}
+	host = strings.Trim(strings.ToLower(host), "[]")
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback() || ip.IsUnspecified()
+	}
+	return false
 }
+
+type localProxy struct {
+	// Hanya untuk uji: izinkan tujuan loopback.
+	allowLoopback bool
+	dial          dialFunc
+	tr            *http.Transport
+	srv           *http.Server
+}
+
+var errBlocked = errors.New("alamat lokal ditolak")
 
 var hopHeaders = []string{
 	"Connection", "Proxy-Connection", "Keep-Alive", "Proxy-Authenticate",
@@ -31,6 +53,9 @@ func newLocalProxy(dial dialFunc) *localProxy {
 	lp.tr = &http.Transport{
 		Proxy: nil,
 		DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
+			if !lp.allowLoopback && blockedTarget(addr) {
+				return nil, errBlocked
+			}
 			return dial(ctx, addr)
 		},
 		MaxIdleConns:          32,
@@ -81,6 +106,10 @@ func (lp *localProxy) connect(w http.ResponseWriter, r *http.Request) {
 	addr := r.Host
 	if !strings.Contains(addr, ":") {
 		addr += ":443"
+	}
+	if !lp.allowLoopback && blockedTarget(addr) {
+		http.Error(w, "Gerbang Multi-Muse: alamat lokal ditolak", http.StatusForbidden)
+		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	upstream, err := lp.dial(ctx, addr)

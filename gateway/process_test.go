@@ -53,7 +53,7 @@ func TestProcess(t *testing.T) {
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
 		}
-		in, _ := json.Marshal(runInput{Port: port, Profile: prof, CheckURL: probeURL(probe)})
+		in, _ := json.Marshal(runInput{Port: port, Profile: prof, CheckURL: probeURL(probe), TestAllowLoopback: true})
 		stdin.Write(append(in, '\n'))
 		events := make(chan Event, 32)
 		go func() {
@@ -128,7 +128,10 @@ func TestProcess(t *testing.T) {
 	}
 }
 
-type sr struct{ s string; i int }
+type sr struct {
+	s string
+	i int
+}
 
 func (r *sr) Read(p []byte) (int, error) {
 	if r.i >= len(r.s) {

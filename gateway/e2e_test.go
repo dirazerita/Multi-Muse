@@ -220,7 +220,7 @@ func TestXrayModes(t *testing.T) {
 				t.Fatal(err)
 			}
 			port := freePort(t)
-			g, err := startXray(p, port)
+			g, err := startXray(p, port, true)
 			if err != nil {
 				t.Fatalf("start: %v", err)
 			}
@@ -237,7 +237,7 @@ func TestXrayModes(t *testing.T) {
 	t.Run("socks-wrong-password", func(t *testing.T) {
 		p := &Profile{Kind: "socks", Host: "127.0.0.1", Port: s.ports["socks"], User: "u1", Password: "salah"}
 		port := freePort(t)
-		g, err := startXray(p, port)
+		g, err := startXray(p, port, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -250,7 +250,7 @@ func TestXrayModes(t *testing.T) {
 	t.Run("vless-wrong-uuid", func(t *testing.T) {
 		p, _ := ParseLink(fmt.Sprintf("vless://%s@127.0.0.1:%d?type=tcp&security=none", "11111111-2222-3333-4444-555555555555", s.ports["vless-tcp"]))
 		port := freePort(t)
-		g, err := startXray(p, port)
+		g, err := startXray(p, port, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -260,10 +260,23 @@ func TestXrayModes(t *testing.T) {
 			t.Fatalf("seharusnya gagal: %+v", ev)
 		}
 	})
+	t.Run("loopback-blocked", func(t *testing.T) {
+		p, _ := ParseLink(fmt.Sprintf("vless://%s@127.0.0.1:%d?type=tcp&security=none", testUUID, s.ports["vless-tcp"]))
+		port := freePort(t)
+		g, err := startXray(p, port, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer g.Close()
+		c := &checker{port: port, url: probeURL(probe)}
+		if ev := c.run(); *ev.OK {
+			t.Fatalf("alamat loopback seharusnya ditolak: %+v", ev)
+		}
+	})
 	t.Run("server-down", func(t *testing.T) {
 		p, _ := ParseLink(fmt.Sprintf("vless://%s@127.0.0.1:%d?type=tcp&security=none", testUUID, freePort(t)))
 		port := freePort(t)
-		g, err := startXray(p, port)
+		g, err := startXray(p, port, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -392,6 +405,7 @@ func runSSH(t *testing.T, p *Profile, probe int) (*evLog, *sshGate, int) {
 	}
 	g := newSSHGate(p, log.add)
 	lp := newLocalProxy(g.Dial)
+	lp.allowLoopback = true
 	go lp.Serve(ln)
 	go g.run()
 	t.Cleanup(func() { lp.Close(); g.Close() })
@@ -471,3 +485,25 @@ func TestSSH(t *testing.T) {
 var probeHost = "127.0.0.1"
 
 func probeURL(port int) string { return "http://" + probeHost + ":" + strconv.Itoa(port) + "/" }
+
+func TestSSHLoopbackBlocked(t *testing.T) {
+	if !blockedTarget("127.0.0.1:80") || !blockedTarget("[::1]:443") || !blockedTarget("localhost:8080") || blockedTarget("muse.ai:443") || blockedTarget("10.0.0.5:22") {
+		t.Fatal("blockedTarget salah")
+	}
+	probe := startProbe(t)
+	sshPort, _ := startSSHServer(t, nil)
+	p := &Profile{Kind: "ssh", Host: "127.0.0.1", Port: sshPort, User: "muse", Password: "rahasia"}
+	log := &evLog{}
+	port := freePort(t)
+	ln, _ := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
+	g := newSSHGate(p, log.add)
+	lp := newLocalProxy(g.Dial)
+	go lp.Serve(ln)
+	go g.run()
+	defer func() { lp.Close(); g.Close() }()
+	waitFor(t, log, "status", "online")
+	c := &checker{port: port, url: probeURL(probe)}
+	if ev := c.run(); *ev.OK {
+		t.Fatalf("alamat loopback seharusnya ditolak lewat SSH: %+v", ev)
+	}
+}

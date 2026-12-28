@@ -16,7 +16,7 @@ import (
 )
 
 type sshGate struct {
-	p   *Profile
+	p    *Profile
 	emit func(Event)
 
 	mu     sync.Mutex
