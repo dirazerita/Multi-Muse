@@ -1,4 +1,5 @@
 Status: BELUM tersambung
+IP keluar (IP mesin CI)
 Permintaan ke muse.ai yang lewat server VLESS uji: 0
 0
-Server dimatikan: status TIDAK berubah
+Server dimatikan: status berubah menjadi belum terhubung
