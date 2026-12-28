@@ -127,12 +127,14 @@ sleep 12
 adb exec-out screencap -p > "$OUT/14-koneksi-tersambung.png"
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb exec-out cat /sdcard/ui.xml > /tmp/ui.xml
-if grep -q "Tersambung lewat CI-VLESS" /tmp/ui.xml; then echo "Status: tersambung lewat CI-VLESS" >> "$REPORT"; else echo "Status: BELUM tersambung" >> "$REPORT"; fi
+if grep -q "Tersambung lewat" /tmp/ui.xml; then echo "Status: tersambung lewat server VLESS uji" >> "$REPORT"; else echo "Status: BELUM tersambung" >> "$REPORT"; fi
 grep -o 'IP keluar [0-9.]*' /tmp/ui.xml | head -1 | sed 's/[0-9]*\.[0-9]*\.[0-9]*\.[0-9]*/(IP mesin CI)/' >> "$REPORT" || true
 # Buka satu akun: halamannya harus lewat server VLESS (tercatat di log server).
 : > /tmp/xray-access.log.before; cp /tmp/xray-access.log /tmp/xray-access.log.before 2>/dev/null || true
+# Aplikasi dibuka ulang: koneksi aktif harus langsung dipakai lagi.
+adb shell am force-stop $PKG
 adb shell am start -W -n $PKG/.MainActivity --es tab accounts >/dev/null
-sleep 3
+sleep 8
 tap_text "Muse Kerja 01"
 sleep 20
 adb exec-out screencap -p > "$OUT/15-akun-lewat-koneksi.png"
@@ -142,9 +144,9 @@ grep "muse.ai" /tmp/xray-access.log 2>/dev/null | sed -E 's/^[0-9\/: .]+//; s/[0
 # Server dimatikan: koneksi harus terputus dan halaman tidak dimuat langsung.
 pkill -f "/tmp/xray run" || true
 sleep 2
-adb shell input keyevent KEYCODE_BACK
-sleep 1
+adb shell am force-stop $PKG
 adb shell am start -W -n $PKG/.MainActivity --es tab more >/dev/null
+sleep 4
 sleep 2
 tap_text "Koneksi"
 sleep 2
@@ -154,5 +156,12 @@ adb exec-out screencap -p > "$OUT/16-koneksi-terputus.png"
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb exec-out cat /sdcard/ui.xml > /tmp/ui.xml
 if grep -q "belum terhubung" /tmp/ui.xml; then echo "Server dimatikan: status berubah menjadi belum terhubung" >> "$REPORT"; else echo "Server dimatikan: status TIDAK berubah" >> "$REPORT"; fi
+# Halaman akun saat koneksi terputus: ada pita peringatan, tidak dimuat langsung.
+before=$(grep -c "muse.ai" /tmp/xray-access.log 2>/dev/null || echo 0)
+adb shell am start -W -n $PKG/.MainActivity --es tab accounts >/dev/null
+sleep 3
+tap_text "Muse Kerja 02"
+sleep 10
+adb exec-out screencap -p > "$OUT/17-akun-koneksi-putus.png"
 cat "$REPORT"
 ls -l "$OUT"
