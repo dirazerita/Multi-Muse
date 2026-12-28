@@ -319,7 +319,7 @@ func explainCheck(err error) string {
 	case strings.Contains(s, "certificate"):
 		return "Sertifikat TLS server tidak sah."
 	case strings.Contains(s, "EOF"), strings.Contains(s, "reset"):
-		return "Server memutus sambungan. Periksa UUID, path dan pengaturan TLS."
+		return "Server tidak bisa dihubungi atau menolak sambungan. Periksa apakah server menyala, lalu periksa UUID, path dan pengaturan TLS."
 	case strings.Contains(s, "Bad Gateway"), strings.Contains(s, "502"):
 		return "Server tujuan tidak terjangkau lewat koneksi ini."
 	}

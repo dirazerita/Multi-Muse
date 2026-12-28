@@ -157,9 +157,9 @@ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb exec-out cat /sdcard/ui.xml > /tmp/ui.xml
 if grep -q "belum terhubung" /tmp/ui.xml; then echo "Server dimatikan: status berubah menjadi belum terhubung" >> "$REPORT"; else echo "Server dimatikan: status TIDAK berubah" >> "$REPORT"; fi
 # Halaman akun saat koneksi terputus: ada pita peringatan, tidak dimuat langsung.
-before=$(grep -c "muse.ai" /tmp/xray-access.log 2>/dev/null || echo 0)
+adb shell am force-stop $PKG
 adb shell am start -W -n $PKG/.MainActivity --es tab accounts >/dev/null
-sleep 3
+sleep 8
 tap_text "Muse Kerja 02"
 sleep 10
 adb exec-out screencap -p > "$OUT/17-akun-koneksi-putus.png"
