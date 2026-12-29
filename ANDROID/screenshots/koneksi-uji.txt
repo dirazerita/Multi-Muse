@@ -1,9 +1,4 @@
-Status: tersambung lewat server VLESS uji
-IP keluar (IP mesin CI)
-Permintaan ke muse.ai yang lewat server VLESS uji: 6
-from x accepted tcp:muse.ai:443
-from x accepted tcp:auth.muse.ai:443
-from x accepted tcp:api.muse.ai:443
-from x accepted tcp:api.muse.ai:443
-from x accepted tcp:api.muse.ai:443
-Server dimatikan: status berubah menjadi belum terhubung
+Status: BELUM tersambung
+Permintaan ke muse.ai yang lewat server VLESS uji: 0
+0
+Server dimatikan: status TIDAK berubah
