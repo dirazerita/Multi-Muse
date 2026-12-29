@@ -199,6 +199,7 @@ sealed interface DialogState {
     data class EditAccount(val acc: Account?) : DialogState
     data class Confirm(val title: String, val body: String, val yes: String, val onYes: () -> Unit) : DialogState
     data object About : DialogState
+    data class Note(val acc: Account) : DialogState
     data object Cards : DialogState
     data class EditCard(val card: Card?) : DialogState
     data object Theme : DialogState
@@ -258,6 +259,7 @@ fun MainScreen(app: AppController, onExport: () -> Unit, onImport: () -> Unit) {
     when (val d = dialog) {
         DialogState.None -> Unit
         is DialogState.EditAccount -> AccountDialog(app, d.acc) { dialog = DialogState.None }
+        is DialogState.Note -> NoteDialog(app, app.account(d.acc.id) ?: d.acc) { dialog = DialogState.None }
         is DialogState.Confirm -> AlertDialog(
             onDismissRequest = { dialog = DialogState.None },
             title = { Text(d.title) },
@@ -748,7 +750,7 @@ private fun AccountCard(app: AppController, a: Account, number: Int, maxTokens: 
                     "Terakhir dipakai: ${agoText(a.lastUsedMs)} · Keep-Alive: ${if (a.keepAlive) "Nyala" else "Mati"}",
                     fontSize = 11.5.sp, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                if (a.note.isNotEmpty()) Text(a.note, fontSize = 12.sp, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                AccountNote(a) { ui.dialog(DialogState.Note(a)) }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
@@ -759,6 +761,29 @@ private fun AccountCard(app: AppController, a: Account, number: Int, maxTokens: 
             }
         }
         if (muse) QuotaBlock(a.quota, app.refreshing.contains(a.id), maxTokens) { app.refreshQuota(a.id) }
+    }
+}
+
+/** Catatan akun di kartu: dua baris, ketuk untuk mengubah. Tanpa catatan: tombol kecil "+ Catatan". */
+@Composable
+private fun AccountNote(a: Account, onClick: () -> Unit) {
+    val p = LocalPal.current
+    if (a.note.isEmpty()) {
+        Text(
+            "+ Catatan", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = p.accent,
+            modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)
+                .padding(horizontal = 6.dp, vertical = 3.dp).semantics { contentDescription = "Tulis catatan ${a.label}" },
+        )
+    } else {
+        Row(
+            Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(p.accentSoft)
+                .clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 5.dp)
+                .semantics { contentDescription = "Catatan ${a.label}" },
+        ) {
+            Text("📝", fontSize = 11.sp)
+            SpacerW(5.dp)
+            Text(a.note, fontSize = 12.5.sp, color = p.text, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp)
+        }
     }
 }
 
@@ -805,7 +830,8 @@ private fun AccountMenu(app: AppController, a: Account, open: Boolean, ui: UiAct
                 text = { Text(if (a.keepAlive) "Matikan Keep-Alive" else "Nyalakan Keep-Alive") },
                 onClick = { menu = false; app.setKeepAlive(a.id, !a.keepAlive) },
             )
-            DropdownMenuItem(text = { Text("Ubah") }, onClick = { menu = false; ui.dialog(DialogState.EditAccount(a)) })
+            DropdownMenuItem(text = { Text(if (a.note.isEmpty()) "Tulis catatan" else "Ubah catatan") }, onClick = { menu = false; ui.dialog(DialogState.Note(a)) })
+            DropdownMenuItem(text = { Text("Ubah akun") }, onClick = { menu = false; ui.dialog(DialogState.EditAccount(a)) })
             if (open) DropdownMenuItem(text = { Text("Tutup dari memori") }, onClick = { menu = false; app.closeAccount(a.id) })
             DropdownMenuItem(text = { Text("Hapus data login") }, onClick = {
                 menu = false

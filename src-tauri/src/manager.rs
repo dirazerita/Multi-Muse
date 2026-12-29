@@ -352,7 +352,7 @@ impl AppManager {
       id: store::new_id(),
       profile_id: store::new_id(),
       label,
-      note: store::clamp_text(note, 200),
+      note: store::clamp_note(note),
       color,
       pinned: false,
       created_ms: now,
@@ -366,6 +366,20 @@ impl AppManager {
     st.store.accounts.push(acc);
     Self::save_locked(&mut st);
     Ok(id)
+  }
+
+  /// Ubah catatan satu akun saja (kosong = hapus catatan).
+  pub fn set_note(&self, id: &str, note: &str) -> Result<(), String> {
+    let mut st = self.lock();
+    let acc = st
+      .store
+      .accounts
+      .iter_mut()
+      .find(|a| a.id == id)
+      .ok_or("Akun tidak ditemukan.")?;
+    acc.note = store::clamp_note(note);
+    Self::save_locked(&mut st);
+    Ok(())
   }
 
   #[allow(clippy::too_many_arguments)]
@@ -399,7 +413,7 @@ impl AppManager {
       .find(|a| a.id == id)
       .ok_or("Akun tidak ditemukan.")?;
     acc.label = label;
-    acc.note = store::clamp_text(note, 200);
+    acc.note = store::clamp_note(note);
     if store::is_valid_color(color) {
       acc.color = color.to_string();
     }
@@ -1452,7 +1466,7 @@ impl AppManager {
         id: store::new_id(),
         profile_id: store::new_id(),
         label,
-        note: store::clamp_text(a.get("note").and_then(Value::as_str).unwrap_or(""), 200),
+        note: store::clamp_note(a.get("note").and_then(Value::as_str).unwrap_or("")),
         color: color.map(str::to_string).unwrap_or_else(|| Account::default().color),
         pinned: a.get("pinned").and_then(Value::as_bool).unwrap_or(false),
         created_ms: now,

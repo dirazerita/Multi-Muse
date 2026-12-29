@@ -14,10 +14,11 @@ cat > "$PREV/mock.js" <<JS
     resetsAtMs: now + 2 * d, unlimited: false, depleted: false, extraLabel: "Additional tokens", extraValue: "", extraSubtext: "", extraUsedPercent: 0,
     extraLeft: left, extraTotal: null, extraLeftApprox: true, updatedMs: now - ago, checkedMs: now - ago });
   const names = [["Muse Kerja 01","Kerja"],["Muse Kerja 02","Kerja"],["Muse Kerja 03","Kerja"],["Muse Pribadi","Pribadi"],["Muse Klien A","Klien"],["Muse Klien B","Klien"],["Muse Baru",""]];
+  const NOTES = ["Video bebas untuk klien A. Login pakai email kantor.", "", "Riset ide konten mingguan, jangan dipakai untuk video panjang karena kuotanya cepat habis.", "Pribadi"];
   const colors = ["#7c5cff","#00c2a8","#ffb020","#ff6b6b","#3aa0ff","#e056fd","#2ecc71"];
   let st = { version: "preview", brand: "Multi-Muse", activeId: null, openIds: [], refreshingIds: [], splitId: null, locked: false, hasPin: false, mini: false, cards: [],
     settings: { maxWarm: 3, quotaMinutes: 10, sidebarCollapsed: false, hibernateMinutes: 30, theme: "dark", splitRatio: 0.5 }, dataDir: "C:/Multi-Muse", portable: false, notice: null,
-    accounts: names.map((n, i) => ({ id: "a" + i, label: n[0], note: "", color: colors[i], pinned: false, url: "https://muse.ai/", group: n[1], lastUsedMs: now - i * h,
+    accounts: names.map((n, i) => ({ id: "a" + i, label: n[0], note: NOTES[i] || "", color: colors[i], pinned: false, url: "https://muse.ai/", group: n[1], lastUsedMs: now - i * h,
       quota: q(10 * i, (i + 1) * 300000000, (i + 1) * 600000) })),
     conn: { activeId: "c1", state: "online", message: "", ip: "203.0.113.7", ms: 84, checkedMs: now, port: 50321, hostKeyAlert: null, gateMissing: false, logTail: [],
       profiles: [
@@ -29,6 +30,7 @@ cat > "$PREV/mock.js" <<JS
   window.__TAURI__ = { core: { invoke: async (c, a) => {
     if (c === "rename_group") st = { ...st, accounts: st.accounts.map((x) => x.group === a.old ? { ...x, group: a.new } : x) };
     if (c === "set_group_members") st = { ...st, accounts: st.accounts.map((x) => a.ids.includes(x.id) ? { ...x, group: a.group } : (x.group === a.group ? { ...x, group: "" } : x)) };
+    if (c === "set_note") st = { ...st, accounts: st.accounts.map((x) => x.id === a.id ? { ...x, note: a.note.trim() } : x) };
     if (c === "conn_use") st = { ...st, conn: { ...st.conn, activeId: a.id, state: a.id ? "connecting" : "off", ip: a.id ? "" : st.conn.ip } };
     return st;
   } }, event: { listen: async () => {} } };
@@ -41,6 +43,8 @@ setTimeout(() => {
   if (k === "filter") { groupFilter = "Kerja"; render(); }
   if (k === "edit") editGroup("Kerja");
   if (k === "conn") showConn();
+  if (k === "note") showNote(state.accounts[0]);
+  if (k === "note-menu") openMenu("a1", document.querySelector('[data-more="a1"]'));
   if (k === "conn-ssh") editConn(state.conn.profiles[0], "ssh");
   if (k === "conn-vless") editConn(null, "vless");
   if (k === "conn-alert") { state.conn = { ...state.conn, state: "offline", ip: "", message: "Kunci server SSH berubah sejak terakhir tersambung. Sambungan dihentikan.",
@@ -49,7 +53,7 @@ setTimeout(() => {
 JS
 sed -i 's#<script src="app.js"></script>#<script src="mock.js"></script><script src="app.js"></script><script src="after.js"></script>#' "$PREV/index.html"
 CHROME=$(command -v google-chrome || command -v chromium || command -v chromium-browser)
-for k in list filter groups edit conn conn-ssh conn-vless conn-alert; do
+for k in list filter groups edit conn conn-ssh conn-vless conn-alert note note-menu; do
   "$CHROME" --headless=new --no-sandbox --disable-gpu --hide-scrollbars --window-size=1280,860 \
     --virtual-time-budget=4000 --screenshot="$OUT/desktop-$k.png" "file://$PREV/index.html#$k" 2>/dev/null || true
   ls -l "$OUT/desktop-$k.png"

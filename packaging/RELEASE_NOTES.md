@@ -2,6 +2,12 @@
 
 Dibuat Oleh **Harindra Darmawan** · By **Vibetool.Id**
 
+### Baru di v0.5.1
+- **Catatan untuk setiap akun, langsung terlihat di daftar akun.** Tulis untuk apa akun itu dibuat, misalnya "Video bebas untuk klien A". Catatannya tampil di kartu akun, tepat di bawah nama akun, sampai dua baris.
+- **Mudah ditambah dan diubah**: klik "+ Catatan" di kartu akun (Windows) atau ketuk "+ Catatan" (Android). Untuk mengubah, klik atau ketuk catatannya. Bisa juga lewat menu ⋯ / ⋮ akun → Tulis catatan.
+- Catatan boleh sampai 500 karakter dan beberapa baris. Kolom Cari akun juga mencari isi catatan.
+- Catatan yang sudah ada tetap tampil, dan catatan ikut tersimpan di file cadangan seperti sebelumnya. File cadangan lama tetap bisa dipulihkan.
+
 ### Baru di v0.5.0
 - **Menu Koneksi di Windows dan Android, seperti di Gemuse.** Satu jalur koneksi dipakai semua akun, dengan lima mode: **VLESS**, **VMess**, **Tunnel SSH**, **Proxy SOCKS5** dan **Proxy HTTP**.
 - **VLESS dan VMess**: tempel tautan `vless://` atau `vmess://` (format v2rayN, juga `vmess://uuid@host:port`). Transport yang didukung: TCP (juga dengan header HTTP), WebSocket, gRPC, HTTPUpgrade dan XHTTP, dengan TLS atau REALITY. Tautan yang pasti tidak jalan (HTTP/2, QUIC, mKCP, VMess alterId lama, format Shadowrocket/Quantumult) ditolak dengan alasannya.

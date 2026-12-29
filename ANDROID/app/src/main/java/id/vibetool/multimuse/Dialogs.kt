@@ -49,6 +49,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -110,7 +112,10 @@ fun AccountDialog(app: AppController, acc: Account?, onDone: () -> Unit) {
                     OutlinedTextField(customUrl, { customUrl = it.take(300) }, label = { Text("Alamat (https://…)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
                 Hint("Kuota hanya bisa ditampilkan untuk akun Muse.")
-                OutlinedTextField(note, { note = it.take(200) }, label = { Text("Catatan (opsional)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    note, { note = it.take(NOTE_MAX) }, label = { Text("Catatan (opsional)") },
+                    placeholder = { Text("Contoh: untuk video bebas klien A") }, minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth(),
+                )
                 OutlinedTextField(group, { group = it.take(30) }, label = { Text("Grup (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (groups.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -147,6 +152,49 @@ fun AccountDialog(app: AppController, acc: Account?, onDone: () -> Unit) {
             }) { Text("Simpan") }
         },
         dismissButton = { TextButton(onClick = onDone) { Text("Batal") } },
+    )
+}
+
+/** Catatan singkat untuk satu akun: untuk apa akun ini dibuat. */
+@Composable
+fun NoteDialog(app: AppController, acc: Account, onDone: () -> Unit) {
+    val p = LocalPal.current
+    var text by remember { mutableStateOf(acc.note) }
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text("Catatan akun") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(acc.label + if (acc.group.isNotEmpty()) " · ${acc.group}" else "", fontWeight = FontWeight.SemiBold, color = p.text)
+                OutlinedTextField(
+                    text, { text = it.take(NOTE_MAX) },
+                    label = { Text("Untuk apa akun ini dibuat?") },
+                    placeholder = { Text("Contoh: Video bebas untuk klien A. Login pakai email kantor.") },
+                    minLines = 3, maxLines = 7,
+                    supportingText = { Text("${text.length}/$NOTE_MAX") },
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Isi catatan" },
+                )
+                Hint("Catatan tampil di kartu akun, ikut dicari, dan ikut tersimpan di file cadangan.")
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    app.setNote(acc.id, text)
+                    app.toast(if (text.isBlank()) "Catatan dihapus" else "Catatan disimpan")
+                    onDone()
+                },
+                modifier = Modifier.semantics { contentDescription = "Simpan catatan" },
+            ) { Text("Simpan") }
+        },
+        dismissButton = {
+            Row {
+                if (acc.note.isNotEmpty()) {
+                    TextButton(onClick = { app.setNote(acc.id, ""); app.toast("Catatan dihapus"); onDone() }) { Text("Hapus", color = Bad) }
+                }
+                TextButton(onClick = onDone) { Text("Batal") }
+            }
+        },
     )
 }
 

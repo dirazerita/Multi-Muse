@@ -74,6 +74,17 @@ fun clampMultiline(s: String?, max: Int): String {
     return if (clean.length > max) clean.take(max) else clean
 }
 
+/** Panjang maksimum catatan akun (sama dengan versi Windows). */
+const val NOTE_MAX = 500
+
+/** Catatan akun: boleh beberapa baris (paling banyak 6), tanpa baris kosong berlebih. */
+fun clampNote(s: String?): String {
+    val lines = clampMultiline((s ?: "").replace("\r\n", "\n"), NOTE_MAX).lines().map { it.trimEnd() }
+    val out = mutableListOf<String>()
+    for (l in lines) if (!(l.isEmpty() && out.lastOrNull()?.isEmpty() == true)) out += l
+    return out.take(6).joinToString("\n").trim()
+}
+
 fun isValidColor(c: String) = Regex("^#[0-9a-fA-F]{6}$").matches(c)
 
 fun newId(): String = UUID.randomUUID().toString().replace("-", "").take(16)
@@ -237,7 +248,7 @@ data class Account(
             return Account(
                 id = id,
                 label = label,
-                note = clampText(o.optString("note"), 200),
+                note = clampNote(o.optString("note")),
                 color = color,
                 pinned = o.optBoolean("pinned"),
                 url = normalizeSiteUrl(o.optString("url")) ?: DEFAULT_SITE,
@@ -395,7 +406,7 @@ object Backup {
                 if (label.isEmpty()) continue
                 accounts += Account(
                     label = label,
-                    note = clampText(a.optString("note"), 200),
+                    note = clampNote(a.optString("note")),
                     color = a.optString("color").takeIf { isValidColor(it) } ?: COLORS[accounts.size % COLORS.size],
                     pinned = a.optBoolean("pinned"),
                     url = normalizeSiteUrl(a.optString("url")) ?: DEFAULT_SITE,

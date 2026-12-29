@@ -240,7 +240,7 @@ pub fn load(path: &Path) -> StoreFile {
     if a.label.is_empty() {
       a.label = "Akun Muse".into();
     }
-    a.note = clamp_text(&a.note, 200);
+    a.note = clamp_note(&a.note);
     a.url = normalize_site_url(&a.url).unwrap_or_else(|| DEFAULT_SITE.into());
     a.group = clamp_text(&a.group, 30);
   }
@@ -298,6 +298,19 @@ pub fn clamp_text(s: &str, max_chars: usize) -> String {
     .to_string()
 }
 
+/// Panjang maksimum catatan akun.
+pub const NOTE_MAX: usize = 500;
+
+/// Catatan akun: boleh beberapa baris (paling banyak 6), tanpa baris kosong
+/// berlebih.
+pub fn clamp_note(s: &str) -> String {
+  let text = clamp_multiline(s, NOTE_MAX);
+  let mut lines: Vec<&str> = text.lines().map(str::trim_end).collect();
+  lines.dedup_by(|a, b| a.is_empty() && b.is_empty());
+  lines.truncate(6);
+  lines.join("\n").trim().to_string()
+}
+
 /// Seperti `clamp_text`, tetapi baris baru dan tab dipertahankan.
 pub fn clamp_multiline(s: &str, max_chars: usize) -> String {
   s.replace("\r\n", "\n")
@@ -328,6 +341,9 @@ mod tests {
   #[test]
   fn multiline_kept() {
     assert_eq!(clamp_multiline("  a\r\nb\u{0007}\tc ", 100), "a\nb\tc");
+    assert_eq!(clamp_note(" Untuk video\r\n\n\n\nklien A "), "Untuk video\n\nklien A");
+    assert_eq!(clamp_note("1\n2\n3\n4\n5\n6\n7\n8"), "1\n2\n3\n4\n5\n6");
+    assert_eq!(clamp_note(&"x".repeat(900)).chars().count(), NOTE_MAX);
   }
 
   #[test]

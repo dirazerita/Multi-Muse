@@ -410,13 +410,15 @@ function render() {
           (a.group ? `<span class="group-badge">${esc(a.group)}</span>` : "") +
           (split ? '<span class="split-badge" title="Tampil di sisi kanan">kanan</span>' : "");
         return `
-        <div class="acc ${active ? "active" : ""}" data-id="${esc(a.id)}" title="${esc(a.label)}${a.note ? " — " + esc(a.note) : ""}">
+        <div class="acc ${active ? "active" : ""}" data-id="${esc(a.id)}" title="${esc(a.label)}">
           <div class="avatar" style="background:${esc(a.color)}">${esc(initials(a.label))}${num}${live ? '<span class="live" title="Sedang terbuka"></span>' : ""}</div>
           ${muse ? miniBar(a) : ""}
           <div class="acc-text">
             <div class="acc-label">${esc(a.label)}${a.pinned ? '<span class="acc-pin" title="Disematkan">★</span>' : ""}</div>
             ${badges ? `<div class="badges">${badges}</div>` : ""}
-            ${a.note ? `<div class="acc-note">${esc(a.note)}</div>` : ""}
+            ${a.note
+              ? `<button class="acc-note" data-note="${esc(a.id)}" title="${esc(a.note)}\n\nKlik untuk mengubah catatan"><span class="note-ico">📝</span><span class="note-text">${esc(a.note)}</span></button>`
+              : `<button class="acc-note empty" data-note="${esc(a.id)}" title="Tulis untuk apa akun ini dibuat">+ Catatan</button>`}
             ${muse ? quotaHtml(a, max) : `<div class="q-msg site-msg">${live ? "Terbuka" : "Klik untuk membuka"} · ${esc(hostOf(a.url))}</div>`}
           </div>
           <button class="acc-more" data-more="${esc(a.id)}" title="Pilihan">⋯</button>
@@ -456,7 +458,8 @@ function openMenu(id, anchor) {
     ${state.activeId && state.activeId !== id ? `<button data-act="split">${state.splitId === id ? "Tutup dari sisi kanan" : "Tampilkan di sisi kanan"}</button>` : ""}
     ${isMuse(acc.url) ? '<button data-act="quota">Segarkan kuota</button>' : ""}
     <button data-act="broadcast">Kirim teks ke akun ini…</button>
-    <button data-act="edit">Ubah nama &amp; catatan</button>
+    <button data-act="note">${acc.note ? "Ubah catatan" : "Tulis catatan"}</button>
+    <button data-act="edit">Ubah akun</button>
     <button data-act="pin">${acc.pinned ? "Lepas sematan" : "Sematkan di atas"}</button>
     <button data-act="up">Pindah ke atas</button>
     <button data-act="down">Pindah ke bawah</button>
@@ -487,6 +490,7 @@ async function menuAction(act, id) {
     case "split": return call("set_split", { id: state.splitId === id ? null : id });
     case "broadcast": return showBroadcast([id]);
     case "edit": return showAccountDialog(acc);
+    case "note": return showNote(acc);
     case "pin":
       return call("update_account", { id, label: acc.label, note: acc.note, color: acc.color, pinned: !acc.pinned });
     case "up": return call("move_account", { id, delta: -1 });
@@ -538,7 +542,7 @@ function showAccountDialog(acc) {
      <div class="field"><label for="f-label">Nama akun</label>
        <input type="text" id="f-label" maxlength="60" placeholder="Contoh: Kerja, Pribadi, Klien A" value="${esc(acc ? acc.label : "")}" /></div>
      <div class="field"><label for="f-note">Catatan (opsional)</label>
-       <textarea id="f-note" rows="2" maxlength="200" placeholder="Contoh: email yang dipakai, tujuan akun">${esc(acc ? acc.note : "")}</textarea></div>
+       <textarea id="f-note" rows="3" maxlength="500" placeholder="Contoh: untuk video bebas klien A, email kantor">${esc(acc ? acc.note : "")}</textarea></div>
      <div class="field"><label for="f-group">Grup (opsional)</label>
        <input type="text" id="f-group" maxlength="30" list="f-groups" placeholder="Contoh: Kantor, Klien" value="${esc(acc ? acc.group || "" : groupFilter)}" />
        <datalist id="f-groups">${groupNames().map((g) => `<option value="${esc(g)}"></option>`).join("")}</datalist></div>
@@ -745,6 +749,13 @@ function bind() {
     if (rf) {
       e.stopPropagation();
       refreshQuota(rf.dataset.refresh);
+      return;
+    }
+    const nb = e.target.closest("[data-note]");
+    if (nb) {
+      e.stopPropagation();
+      const acc = state.accounts.find((a) => a.id === nb.dataset.note);
+      if (acc) showNote(acc);
       return;
     }
     const more = e.target.closest("[data-more]");
@@ -1421,6 +1432,42 @@ function editConn(p, kind) {
           showConn();
         } catch (_) { /* pesan sudah tampil */ }
       };
+    }
+  );
+}
+
+
+// ------------------------------------------------------------- catatan
+// Catatan singkat per akun: untuk apa akun ini dibuat. Tampil di kartu
+// akun, ikut dicari dan ikut file cadangan.
+const NOTE_MAX = 500;
+
+function showNote(acc) {
+  openModal(
+    `<h2>Catatan akun</h2>
+     <p class="small"><span class="dot" style="display:inline-block;vertical-align:middle;background:${esc(acc.color)}"></span> <strong>${esc(acc.label)}</strong>${acc.group ? " · " + esc(acc.group) : ""}</p>
+     <div class="field"><label for="n-text">Untuk apa akun ini dibuat? <span class="small" id="n-count"></span></label>
+       <textarea id="n-text" rows="5" maxlength="${NOTE_MAX}" placeholder="Contoh: Video bebas untuk klien A. Login pakai email kantor. Jangan dipakai untuk riset.">${esc(acc.note || "")}</textarea></div>
+     <p class="small">Catatan tampil di kartu akun, ikut dicari di kolom Cari akun, dan ikut tersimpan di file cadangan.</p>
+     <div class="modal-actions">${acc.note ? '<button class="btn btn-ghost" id="n-clear">Hapus catatan</button>' : ""}<button class="btn" id="m-cancel">Batal</button><button class="btn btn-primary" id="n-save">Simpan</button></div>`,
+    (m) => {
+      const ta = m.querySelector("#n-text");
+      const count = () => { m.querySelector("#n-count").textContent = `(${ta.value.length}/${NOTE_MAX})`; };
+      count();
+      ta.addEventListener("input", count);
+      ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+      const save = async (note) => {
+        try {
+          await call("set_note", { id: acc.id, note });
+          closeModal();
+          toast(note.trim() ? "Catatan disimpan" : "Catatan dihapus");
+        } catch (_) { /* pesan sudah tampil */ }
+      };
+      m.querySelector("#m-cancel").onclick = closeModal;
+      m.querySelector("#n-save").onclick = () => save(ta.value);
+      if (m.querySelector("#n-clear")) m.querySelector("#n-clear").onclick = () => save("");
+      ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(ta.value); } });
     }
   );
 }

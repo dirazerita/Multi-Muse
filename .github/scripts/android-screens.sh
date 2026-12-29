@@ -39,7 +39,14 @@ done
 cat > /tmp/seed.json <<JSON
 {"format":1,"accounts":[$A1,$A2,$A3,$A4,$A5$MORE],"cards":[{"id":"c1","title":"Ringkas artikel","text":"Ringkas artikel berikut dalam 5 poin."}],"settings":{"quotaMinutes":10,"maxWarm":3,"lastActiveId":null,"sortMode":"","themeMode":"light","accent":0,"sound":false,"openLast":false}}
 JSON
-python3 -c "import json;json.load(open('/tmp/seed.json'))" || { echo "seed.json tidak sah"; cat /tmp/seed.json; exit 1; }
+python3 - <<'PY' || { echo "seed.json tidak sah"; cat /tmp/seed.json; exit 1; }
+import json
+d = json.load(open('/tmp/seed.json'))
+notes = {"a1": "Video bebas untuk klien A.\nLogin pakai email kantor.", "a3": "Riset ide konten mingguan, jangan dipakai untuk video panjang karena kuotanya cepat habis."}
+for a in d["accounts"]:
+    a["note"] = notes.get(a["id"], "")
+json.dump(d, open('/tmp/seed.json', 'w'))
+PY
 adb shell am force-stop $PKG
 adb shell "run-as $PKG mkdir -p files"
 adb shell "run-as $PKG sh -c 'cat > files/multi-muse.json'" < /tmp/seed.json
@@ -95,6 +102,23 @@ adb shell input keyevent KEYCODE_BACK
 shot broadcast 4-kirim
 shot compare 5-bandingkan
 shot more 6-lainnya
+
+# Catatan akun: tampil di kartu, ketuk untuk mengubah.
+shot accounts 18-catatan-kartu
+tap_desc "Catatan Muse Kerja 01"
+sleep 2
+adb exec-out screencap -p > "$OUT/19-catatan-dialog.png"
+if adb shell dumpsys input_method | grep -q "mInputShown=true"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
+tap_text "Batal"
+sleep 1
+tap_desc "Tulis catatan Muse Kerja 02"
+sleep 2
+adb shell input text "Akun%scadangan%suntuk%sklien%sB"
+sleep 1
+if adb shell dumpsys input_method | grep -q "mInputShown=true"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
+tap_desc "Simpan catatan"
+sleep 2
+adb exec-out screencap -p > "$OUT/20-catatan-tersimpan.png"
 
 # ---------------------------------------------------------------- Koneksi
 # Uji menu Koneksi dengan server VLESS sungguhan di mesin CI (10.0.2.2).

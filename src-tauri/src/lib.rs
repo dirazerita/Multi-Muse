@@ -81,6 +81,16 @@ async fn update_account(
 }
 
 #[tauri::command]
+async fn set_note(webview: Webview, mgr: Mgr<'_>, id: String, note: String) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  if note.len() > 8 * 1024 {
+    return Err("Catatan terlalu panjang.".into());
+  }
+  mgr.set_note(&id, &note)?;
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
 async fn move_account(webview: Webview, mgr: Mgr<'_>, id: String, delta: i32) -> Result<Snapshot, String> {
   guard_open(&webview, &mgr)?;
   mgr.move_account(&id, delta)?;
@@ -490,6 +500,7 @@ pub fn run() {
       add_account,
       update_account,
       move_account,
+      set_note,
       switch_account,
       close_account,
       clear_session,

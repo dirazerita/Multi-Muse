@@ -286,7 +286,7 @@ class AppController(private val activity: MainActivity) {
         val site = normalizeSiteUrl(url) ?: return "Alamat situs harus https:// dan lengkap."
         val acc = Account(
             label = l,
-            note = clampText(note, 200),
+            note = clampNote(note),
             color = if (isValidColor(color)) color else COLORS[0],
             url = site,
             group = clampText(group, 30),
@@ -304,7 +304,7 @@ class AppController(private val activity: MainActivity) {
         val siteChanged = site != old.url
         val acc = old.copy(
             label = l,
-            note = clampText(note, 200),
+            note = clampNote(note),
             color = if (isValidColor(color)) color else old.color,
             pinned = pinned,
             url = site,
@@ -317,6 +317,12 @@ class AppController(private val activity: MainActivity) {
             if (isMuse(site)) nextQuotaAt[id] = Long.MAX_VALUE - 1 else nextQuotaAt.remove(id)
         }
         return null
+    }
+
+    /** Ubah catatan satu akun saja (kosong = hapus catatan). */
+    fun setNote(id: String, note: String) {
+        if (account(id) == null) return
+        commit(data.copy(accounts = data.accounts.map { if (it.id == id) it.copy(note = clampNote(note)) else it }))
     }
 
     fun deleteAccount(id: String) {
