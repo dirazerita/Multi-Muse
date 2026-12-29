@@ -30,13 +30,14 @@ Multi-Muse adalah implementasi tersendiri yang terinspirasi dari [muse-switcher]
 
 ## Fitur versi Windows
 
+- **Tampilan baru (v0.6)**: tema terang ungu dengan menu ikon di kiri (Beranda, Akun, Bagi Layar, Kirim ke Banyak, Kartu Teks, Grup, Koneksi, Pengaturan) dan halaman **Beranda** berisi ringkasan akun, token, menu bergambar, tombol cepat, situs AI dan akun yang terakhir dipakai. Tema gelap tetap tersedia lewat tombol **Tema**.
 - **Banyak akun, sesi terpisah**: tiap akun punya folder profil WebView2 sendiri.
 - **Situs AI lain**: saat menambah akun, pilih Muse, ChatGPT, Gemini, Claude, Grok, Perplexity, Copilot, DeepSeek, Qwen, Kimi, Manus, Genspark, Poe, Meta AI, atau alamat https lain.
 - **Kuota Muse terlihat langsung** di bawah nama akun (persen paket, waktu reset, token tambahan) dan di bilah atas, diperbarui berkala atau lewat **⟳**.
 - **Jumlah token per akun** ("1 miliar token tersisa") dengan warna hijau/kuning/merah dibanding akun lain, total token semua akun, dan pilihan urutan **Token terbanyak** / **Token tersedikit**.
 - **Layar bagi**: dua akun berdampingan, lebar bisa diseret, kiri/kanan bisa ditukar (**Ctrl+\\**).
-- **Grup akun**: menu 🏷 Grup untuk membuat grup, memilih akun-akunnya sekaligus, mengganti nama atau menghapus grup. Klik nama grup di bilah grup untuk menampilkan hanya akun di grup itu, dan tidurkan satu grup sekaligus untuk menghemat memori.
-- **Koneksi (seperti Gemuse)**: satu jalur koneksi untuk semua akun lewat **VLESS**, **VMess**, **Tunnel SSH**, **Proxy SOCKS5** atau **Proxy HTTP**. Tempel tautan `vless://` / `vmess://` (TCP, header HTTP, WebSocket, gRPC, HTTPUpgrade, XHTTP, dengan TLS atau REALITY), atau isi alamat, port dan login. Status, IP keluar dan tombol Tes koneksi tampil di menu 🌐 Koneksi dan di atas daftar akun. Selama koneksi dipakai, halaman Muse hanya dimuat lewat jalur itu; bila putus, tidak dimuat langsung. Kunci server SSH dicatat dan Multi-Muse berhenti bila kuncinya berubah. Profil disimpan terenkripsi (Windows DPAPI) dan tidak ikut cadangan.
+- **Grup akun**: menu Grup untuk membuat grup, memilih akun-akunnya sekaligus, mengganti nama atau menghapus grup. Klik nama grup di bilah grup untuk menampilkan hanya akun di grup itu, dan tidurkan satu grup sekaligus untuk menghemat memori.
+- **Koneksi (seperti Gemuse)**: satu jalur koneksi untuk semua akun lewat **VLESS**, **VMess**, **Tunnel SSH**, **Proxy SOCKS5** atau **Proxy HTTP**. Tempel tautan `vless://` / `vmess://` (TCP, header HTTP, WebSocket, gRPC, HTTPUpgrade, XHTTP, dengan TLS atau REALITY), atau isi alamat, port dan login. Status, IP keluar dan tombol Tes koneksi tampil di menu Koneksi dan di atas daftar akun. Selama koneksi dipakai, halaman Muse hanya dimuat lewat jalur itu; bila putus, tidak dimuat langsung. Kunci server SSH dicatat dan Multi-Muse berhenti bila kuncinya berubah. Profil disimpan terenkripsi (Windows DPAPI) dan tidak ikut cadangan.
 - **Catatan per akun**: tulis untuk apa akun itu dibuat. Catatan tampil di kartu akun (dua baris), bisa diubah dengan sekali klik ("+ Catatan"), ikut dicari dan ikut cadangan.
 - **Tidurkan otomatis** akun yang tidak dipakai setelah 15/30/60/120 menit (login tetap tersimpan).
 - **Kartu teks**: simpan teks yang sering dipakai dan sisipkan ke kolom chat akun aktif.
@@ -95,7 +96,7 @@ Kebutuhan: Windows 10/11 64-bit dengan Microsoft Edge WebView2 Runtime (sudah ad
 
 1. Klik **Tambah Akun**, isi nama (misalnya "Kerja") dan catatan bila perlu.
 2. Halaman muse.ai terbuka di kanan. Login seperti biasa.
-3. Tambah akun lain dengan cara yang sama. Ganti akun lewat panel kiri atau Ctrl+angka.
+3. Tambah akun lain dengan cara yang sama. Ganti akun lewat panel akun atau Ctrl+angka. Aplikasi dibuka di **Beranda**; klik **Lanjutkan** untuk akun terakhir (halamannya sudah dimuat di latar), atau **Akun** di menu kiri untuk daftar akun.
 4. Menu **⋯** di tiap akun: segarkan kuota, ubah, sematkan, pindah urutan, tutup tampilan, keluar akun, hapus.
 5. Kuota tiap akun muncul di bawah namanya setelah akun dibuka dan login. Klik **⟳** di samping persen untuk membaca ulang; untuk akun yang tertutup, tombol itu memuat akun di latar tanpa memindahkan tampilan. **⟳ Segarkan kuota** di atas daftar membaca ulang semua akun yang sedang terbuka. Interval otomatis diatur di **⚙ Pengaturan**.
 

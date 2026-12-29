@@ -151,6 +151,13 @@ async fn set_overlay(app: AppHandle, webview: Webview, mgr: Mgr<'_>, on: bool) -
 }
 
 #[tauri::command]
+async fn set_home(app: AppHandle, webview: Webview, mgr: Mgr<'_>, on: bool) -> Result<Snapshot, String> {
+  guard_open(&webview, &mgr)?;
+  mgr.set_home(&app, on);
+  Ok(mgr.snapshot())
+}
+
+#[tauri::command]
 async fn set_sidebar_collapsed(
   app: AppHandle,
   webview: Webview,
@@ -476,7 +483,7 @@ pub fn run() {
         mgr_boot.conn.boot();
         mgr_boot.relayout(&app_boot);
         if let Some(id) = mgr_boot.last_active_id() {
-          let _ = mgr_boot.switch_account(&app_boot, &id);
+          let _ = mgr_boot.open_in_background(&app_boot, &id);
         }
       });
 
@@ -509,6 +516,7 @@ pub fn run() {
       current_url,
       open_in_browser,
       set_overlay,
+      set_home,
       set_sidebar_collapsed,
       set_max_warm,
       open_data_dir,

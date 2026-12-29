@@ -7,14 +7,43 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div id="app" class="app">
-    <aside class="sidebar" id="sidebar">
-      <div class="brand">
+  <div id="app" class="app home">
+    <nav class="rail" id="rail" aria-label="Menu utama">
+      <div class="rail-brand">
         <img src="logo.png" alt="" class="brand-logo" />
         <div class="brand-text">
           <div class="brand-name">Multi-Muse</div>
-          <div class="brand-sub">Banyak akun Muse &amp; AI lain</div>
+          <div class="brand-sub">Banyak akun AI · Satu PC</div>
         </div>
+      </div>
+      <div class="rail-label">Menu</div>
+      <div class="rail-items" id="rail-items"></div>
+      <div class="rail-spacer"></div>
+      <div class="side-card shortcuts">
+        <div class="side-card-title">Pintasan cepat</div>
+        <div class="sc-row"><span>Cari akun &amp; perintah</span><kbd>Ctrl+K</kbd></div>
+        <div class="sc-row"><span>Kirim ke banyak</span><kbd>Ctrl+Shift+B</kbd></div>
+        <div class="sc-row"><span>Bagi layar</span><kbd>Ctrl+\</kbd></div>
+        <div class="sc-row"><span>Tambah akun</span><kbd>Ctrl+N</kbd></div>
+      </div>
+      <div class="side-card brand-card">
+        <img src="logo.png" alt="" />
+        <div class="bc-text">
+          <div>Dibuat Oleh <strong>Harindra Darmawan</strong></div>
+          <div>By <strong>Vibetool.Id</strong></div>
+          <div class="bc-ver" id="bc-ver"></div>
+        </div>
+      </div>
+      <div class="rail-foot">
+        <button class="rail-mini-btn" id="btn-lock" title="Kunci dengan PIN (Ctrl+L)"></button>
+        <button class="rail-mini-btn" id="btn-about" title="Tentang Multi-Muse"></button>
+      </div>
+    </nav>
+
+    <aside class="sidebar" id="sidebar">
+      <div class="panel-head">
+        <span class="panel-title">Akun</span>
+        <button class="icon-btn sm" id="btn-collapse-2" title="Ciutkan / lebarkan panel akun (Ctrl+B)"></button>
       </div>
 
       <button class="conn-pill" id="conn-pill" title="Koneksi untuk semua akun (VLESS, VMess, SSH, SOCKS5, HTTP)"></button>
@@ -24,7 +53,7 @@
       </button>
 
       <div class="search-wrap">
-        <input id="search" class="search" type="search" placeholder="Cari akun…" autocomplete="off" />
+        <input id="search" class="search" type="search" placeholder="Cari akun atau catatan…" autocomplete="off" />
       </div>
 
       <div class="group-bar hidden" id="group-bar"></div>
@@ -46,15 +75,6 @@
       <div class="account-list" id="account-list"></div>
 
       <div class="sidebar-footer">
-        <div class="footer-actions">
-          <button class="icon-btn" id="btn-settings" title="Pengaturan">⚙</button>
-          <button class="icon-btn" id="btn-groups" title="Grup akun">🏷</button>
-          <button class="icon-btn" id="btn-conn" title="Koneksi: VLESS, VMess, SSH, SOCKS5, HTTP">🌐</button>
-          <button class="icon-btn" id="btn-cards" title="Kartu teks">🗂</button>
-          <button class="icon-btn" id="btn-broadcast" title="Kirim teks ke beberapa akun (Ctrl+Shift+B)">📣</button>
-          <button class="icon-btn" id="btn-lock" title="Kunci dengan PIN (Ctrl+L)">🔒</button>
-          <button class="icon-btn" id="btn-about" title="Tentang Multi-Muse">ⓘ</button>
-        </div>
         <div class="credit">
           <div>Dibuat Oleh <strong>Harindra Darmawan</strong></div>
           <div class="credit-by">By <strong>Vibetool.Id</strong></div>
@@ -63,8 +83,12 @@
     </aside>
 
     <header class="topbar" id="topbar">
-      <button class="icon-btn" id="btn-collapse" title="Ciutkan / lebarkan panel (Ctrl+B)">☰</button>
-      <div class="current" id="current">
+      <div class="tb-home">
+        <div class="page-title" id="page-title">Beranda</div>
+        <div class="page-sub">Banyak akun Muse dan AI lain, satu ruang kerja di PC</div>
+      </div>
+      <div class="tb-acc current" id="current">
+        <button class="icon-btn" id="btn-collapse" title="Ciutkan / lebarkan panel akun (Ctrl+B)"></button>
         <span class="dot" id="current-dot"></span>
         <div class="current-text">
           <div class="current-name" id="current-name">Belum ada akun dibuka</div>
@@ -72,7 +96,7 @@
         </div>
         <div class="current-quota hidden" id="current-quota"></div>
       </div>
-      <div class="nav" id="nav">
+      <div class="nav tb-acc" id="nav">
         <button class="icon-btn" data-nav="back" title="Kembali">←</button>
         <button class="icon-btn" data-nav="forward" title="Maju">→</button>
         <button class="icon-btn" data-nav="reload" title="Muat ulang">⟳</button>
@@ -84,19 +108,19 @@
         <button class="icon-btn hidden" id="btn-swap" title="Tukar kiri dan kanan">⇄</button>
         <button class="icon-btn" id="btn-mini" title="Mode mini, selalu di atas (Ctrl+M)">▣</button>
       </div>
+      <div class="tb-tools">
+        <button class="tb-btn" id="btn-search" title="Cari akun atau perintah (Ctrl+K)"><span class="tb-ico" data-ico="search"></span><span class="tb-lbl">Cari</span><kbd>Ctrl+K</kbd></button>
+        <button class="tb-btn" id="btn-theme" title="Ganti tema terang / gelap"><span class="tb-ico" id="theme-ico"></span><span class="tb-lbl">Tema</span></button>
+      </div>
     </header>
 
     <main class="stage" id="stage">
-      <section class="welcome" id="welcome">
+      <section class="home-page" id="home"></section>
+      <section class="welcome hidden" id="welcome">
         <img src="logo.png" alt="" class="welcome-logo" />
-        <h1>Selamat datang di Multi-Muse</h1>
-        <p class="lead">Satu aplikasi untuk banyak akun Meta Muse, juga ChatGPT, Gemini, Claude dan AI lain. Setiap akun punya sesi login sendiri yang terpisah.</p>
-        <ol class="steps">
-          <li><strong>Tambah akun</strong> dan beri nama, misalnya “Kerja” atau “Pribadi”.</li>
-          <li><strong>Login</strong> langsung lewat halaman resmi situsnya yang terbuka di kanan.</li>
-          <li><strong>Ganti akun</strong> dengan satu klik, Ctrl+1 sampai Ctrl+9, atau Ctrl+K untuk mencari.</li>
-        </ol>
-        <button class="btn btn-primary" id="btn-add-2">+ Tambah Akun Pertama</button>
+        <h1>Belum ada akun dibuka</h1>
+        <p class="lead">Pilih akun di panel kiri untuk membuka halamannya di sini, atau tambahkan akun baru. Setiap akun punya sesi login sendiri yang terpisah.</p>
+        <button class="btn btn-primary" id="btn-add-2">+ Tambah Akun</button>
         <p class="privacy">Semua data tersimpan di komputer ini saja. Multi-Muse tidak mengirim data ke server mana pun.</p>
       </section>
       <section class="loading hidden" id="loading">

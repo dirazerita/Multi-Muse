@@ -378,8 +378,12 @@ function render() {
   $("app").classList.toggle("collapsed", !!state.settings.sidebarCollapsed);
   document.body.classList.toggle("light", state.settings.theme === "light");
   $("app").classList.toggle("mini", !!state.mini);
+  $("app").classList.toggle("home", !!state.home && !state.mini && !state.locked);
+  $("theme-ico").innerHTML = ico(state.settings.theme === "light" ? "moon" : "sun");
   renderLock();
   if (state.locked) return;
+  renderRail();
+  renderHome();
   renderGroups();
   renderConnPill();
 
@@ -429,15 +433,17 @@ function render() {
 
   const active = state.accounts.find((a) => a.id === state.activeId);
   $("current-name").textContent = active ? active.label : "Belum ada akun dibuka";
-  $("current-note").textContent = active ? active.note || hostOf(active.url) : "Pilih akun di panel kiri";
+  $("current-note").textContent = active ? (active.note || hostOf(active.url)).split("\n")[0] : "Pilih akun di panel kiri";
   $("current-dot").style.background = active ? active.color : "";
   renderCurrentQuota(active && isMuse(active.url) ? active : null);
   renderSplit();
   $("btn-refresh-all").classList.toggle("busy", (state.refreshingIds || []).length > 0);
   document.querySelectorAll("#nav button").forEach((b) => (b.disabled = !active));
 
-  $("welcome").classList.toggle("hidden", !!active);
-  $("loading").classList.toggle("hidden", !active);
+  const home = !!state.home && !state.mini;
+  $("home").classList.toggle("hidden", !home);
+  $("welcome").classList.toggle("hidden", home || !!active);
+  $("loading").classList.toggle("hidden", home || !active);
 }
 
 // ---------------------------------------------------------------- menu
@@ -529,7 +535,7 @@ function closeModal() {
   setOverlay(false);
 }
 
-function showAccountDialog(acc) {
+function showAccountDialog(acc, presetUrl) {
   const editing = !!acc;
   let color = acc ? acc.color : COLORS[(state.accounts.length) % COLORS.length];
   openModal(
@@ -560,7 +566,7 @@ function showAccountDialog(acc) {
       label.focus();
       const site = m.querySelector("#f-site");
       const urlBox = m.querySelector("#f-url");
-      const cur = acc ? acc.url : "https://muse.ai/";
+      const cur = acc ? acc.url : (presetUrl || "https://muse.ai/");
       const preset = SITES.find(([, u]) => hostOf(u) === hostOf(cur));
       if (preset) site.value = preset[1];
       else { site.value = "custom"; urlBox.value = cur; urlBox.classList.remove("hidden"); }
@@ -708,9 +714,9 @@ function showAbout() {
 
 // ---------------------------------------------------------------- events
 function bind() {
+  bindHome();
   $("btn-add").onclick = () => showAccountDialog(null);
   $("btn-add-2").onclick = () => showAccountDialog(null);
-  $("btn-settings").onclick = showSettings;
   $("btn-about").onclick = showAbout;
   $("btn-collapse").onclick = () =>
     call("set_sidebar_collapsed", { collapsed: !state.settings.sidebarCollapsed }).catch(() => {});
@@ -725,11 +731,7 @@ function bind() {
   $("btn-refresh-all").onclick = () => refreshQuota(null);
   $("btn-split").onclick = toggleSplit;
   $("btn-swap").onclick = () => call("swap_split").catch(() => {});
-  $("btn-cards").onclick = showCards;
-  $("btn-groups").onclick = showGroups;
-  $("btn-conn").onclick = () => showConn();
   $("conn-pill").onclick = () => showConn();
-  $("btn-broadcast").onclick = () => showBroadcast();
   $("btn-mini").onclick = toggleMini;
   $("btn-lock").onclick = lockNow;
   $("lock-go").onclick = tryUnlock;
@@ -833,7 +835,8 @@ function bind() {
     } else if (e.key.toLowerCase() === "b") {
       e.preventDefault(); $("btn-collapse").click();
     } else if (e.key.toLowerCase() === "f") {
-      e.preventDefault(); $("search").focus();
+      e.preventDefault();
+      if (state.home) goAccounts().then(() => $("search").focus()); else $("search").focus();
     }
   });
 
@@ -1151,6 +1154,7 @@ async function sendText(ids, text, send) {
 // --------------------------------------------------------- palet perintah
 function showPalette() {
   const actions = [
+    ["Beranda", goHome],
     ["Tambah akun", () => showAccountDialog(null)],
     ["Bagi layar", toggleSplit],
     ["Grup akun", showGroups],
@@ -1229,6 +1233,250 @@ window.addEventListener("DOMContentLoaded", async () => {
   setTimeout(() => call("get_state").catch(() => {}), 1200);
 });
 
+
+// ------------------------------------------------------- tampilan v0.6
+// Menu kiri (lajur ikon), halaman Beranda dan ilustrasi. Semua gambar di
+// sini digambar sendiri sebagai SVG; tidak ada logo situs lain.
+
+const ICONS = {
+  home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.8V20h4.5v-6h4v6h4.5V9.8"/>',
+  users: '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c.8-3.6 3.3-5.6 6.2-5.6s5.4 2 6.2 5.6"/><path d="M15.8 4.8a3.4 3.4 0 0 1 0 6.5"/><path d="M18 14.9c1.9.7 3 2.4 3.3 5.1"/>',
+  split: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M12 4.5v15"/>',
+  broadcast: '<circle cx="12" cy="12" r="1.9"/><path d="M8.3 8.3a5.2 5.2 0 0 0 0 7.4"/><path d="M15.7 8.3a5.2 5.2 0 0 1 0 7.4"/><path d="M5.5 5.5a9.2 9.2 0 0 0 0 13"/><path d="M18.5 5.5a9.2 9.2 0 0 1 0 13"/>',
+  book: '<path d="M12 6.6C10.2 5.1 7.7 4.6 4 4.6v13.8c3.7 0 6.2.5 8 2 1.8-1.5 4.3-2 8-2V4.6c-3.7 0-6.2.5-8 2z"/><path d="M12 6.6v13.8"/>',
+  tag: '<path d="M3.5 12V4.6a1 1 0 0 1 1-1h7.4l8.4 8.4a1.4 1.4 0 0 1 0 2l-6.4 6.4a1.4 1.4 0 0 1-2 0z"/><circle cx="8.2" cy="8.2" r="1.4"/>',
+  globe: '<circle cx="12" cy="12" r="8.8"/><path d="M3.2 12h17.6"/><path d="M12 3.2c2.4 2.5 3.6 5.4 3.6 8.8s-1.2 6.3-3.6 8.8c-2.4-2.5-3.6-5.4-3.6-8.8S9.6 5.7 12 3.2z"/>',
+  gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M5.5 18.5l1.9-1.9M16.6 7.4l1.9-1.9"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9"/>',
+  info: '<circle cx="12" cy="12" r="8.8"/><path d="M12 11v5.6"/><path d="M12 7.7v.1"/>',
+  search: '<circle cx="11" cy="11" r="6.4"/><path d="m20 20-4.2-4.2"/>',
+  moon: '<path d="M20 14.6A8 8 0 1 1 9.4 4a6.4 6.4 0 0 0 10.6 10.6z"/>',
+  sun: '<circle cx="12" cy="12" r="3.8"/><path d="M12 2.6v2M12 19.4v2M2.6 12h2M19.4 12h2M5.4 5.4l1.4 1.4M17.2 17.2l1.4 1.4M5.4 18.6l1.4-1.4M17.2 6.8l1.4-1.4"/>',
+  panel: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M9 4.5v15"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+};
+function ico(name, cls = "ico") {
+  return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+}
+
+const NAV = [
+  ["home", "Beranda", "home"],
+  ["accounts", "Akun", "users"],
+  ["split", "Bagi Layar", "split"],
+  ["broadcast", "Kirim ke Banyak", "broadcast"],
+  ["cards", "Kartu Teks", "book"],
+  ["groups", "Grup", "tag"],
+  ["conn", "Koneksi", "globe"],
+  ["settings", "Pengaturan", "gear"],
+];
+
+function goHome() { return call("set_home", { on: true }).catch(() => {}); }
+function goAccounts() { return call("set_home", { on: false }).catch(() => {}); }
+
+async function navAction(key) {
+  if (key === "home") return goHome();
+  if (key === "accounts") return goAccounts();
+  if (key === "split") { if (state.home) await goAccounts(); return toggleSplit(); }
+  if (key === "broadcast") return showBroadcast();
+  if (key === "cards") return showCards();
+  if (key === "groups") return showGroups();
+  if (key === "conn") return showConn();
+  if (key === "settings") return showSettings();
+}
+
+function renderRail() {
+  const cur = state.home ? "home" : "accounts";
+  const el = $("rail-items");
+  const html = NAV.map(([k, label, icon]) => {
+    const on = k === cur || (k === "split" && !state.home && !!state.splitId);
+    return `<button class="nav-item ${on ? "on" : ""}" data-go="${k}" title="${esc(label)}">${ico(icon)}<span class="nav-label">${esc(label)}</span>${
+      k === "accounts" && state.accounts.length ? `<span class="nav-count">${state.accounts.length}</span>` : ""}</button>`;
+  }).join("");
+  if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+  $("bc-ver").textContent = "Versi " + state.version;
+}
+
+// Ilustrasi kartu menu (200×140).
+const ART = {
+  accounts: `<rect x="44" y="34" width="112" height="30" rx="9" fill="#fff" opacity=".55"/>
+    <rect x="34" y="52" width="132" height="34" rx="10" fill="#fff" opacity=".8"/>
+    <rect x="24" y="74" width="152" height="40" rx="11" fill="#fff"/>
+    <circle cx="46" cy="94" r="11" fill="#7c5cff"/><text x="46" y="98" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">M</text>
+    <rect x="64" y="86" width="62" height="6" rx="3" fill="#2b2650" opacity=".8"/><rect x="64" y="98" width="88" height="5" rx="2.5" fill="#3fd9c3"/>
+    <circle cx="48" cy="69" r="8" fill="#00c2a8"/><rect x="62" y="65" width="54" height="5" rx="2.5" fill="#2b2650" opacity=".5"/>
+    <circle cx="153" cy="30" r="5" fill="#ffd166"/><circle cx="30" cy="40" r="3" fill="#fff"/>`,
+  split: `<rect x="22" y="26" width="156" height="94" rx="12" fill="#fff"/><rect x="22" y="26" width="156" height="14" rx="7" fill="#2b2650" opacity=".85"/>
+    <circle cx="32" cy="33" r="2.5" fill="#ff6b6b"/><circle cx="40" cy="33" r="2.5" fill="#ffd166"/><circle cx="48" cy="33" r="2.5" fill="#2ecc71"/>
+    <rect x="98" y="44" width="4" height="70" rx="2" fill="#8b5cf6"/>
+    <rect x="30" y="50" width="56" height="12" rx="6" fill="#e7e2ff"/><rect x="40" y="68" width="48" height="12" rx="6" fill="#7c5cff"/><rect x="30" y="86" width="44" height="12" rx="6" fill="#e7e2ff"/>
+    <rect x="110" y="50" width="56" height="12" rx="6" fill="#d9f7f2"/><rect x="120" y="68" width="48" height="12" rx="6" fill="#00c2a8"/><rect x="110" y="86" width="40" height="12" rx="6" fill="#d9f7f2"/>`,
+  broadcast: `<circle cx="70" cy="76" r="30" fill="#fff"/><path d="M58 76l24-12-6 26-6-8z" fill="#7c5cff"/>
+    <path d="M100 76h26M98 60l28-16M98 92l28 16" stroke="#fff" stroke-width="3" stroke-dasharray="4 5" stroke-linecap="round"/>
+    <circle cx="146" cy="40" r="13" fill="#ff6b6b"/><circle cx="152" cy="76" r="13" fill="#00c2a8"/><circle cx="146" cy="112" r="13" fill="#ffb020"/>
+    <text x="146" y="44" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">A</text><text x="152" y="80" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">B</text><text x="146" y="116" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">C</text>
+    <circle cx="30" cy="34" r="4" fill="#fff" opacity=".8"/>`,
+  cards: `<rect x="58" y="22" width="90" height="62" rx="10" fill="#fff" opacity=".6" transform="rotate(8 103 53)"/>
+    <rect x="46" y="34" width="104" height="72" rx="11" fill="#fff"/>
+    <rect x="58" y="46" width="52" height="7" rx="3.5" fill="#2b2650" opacity=".85"/>
+    <rect x="58" y="60" width="80" height="5" rx="2.5" fill="#b8b2d8"/><rect x="58" y="71" width="72" height="5" rx="2.5" fill="#b8b2d8"/><rect x="58" y="82" width="60" height="5" rx="2.5" fill="#b8b2d8"/>
+    <rect x="120" y="92" width="44" height="22" rx="11" fill="#8b5cf6"/><text x="142" y="107" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">Kirim</text>`,
+  groups: `<path d="M30 46a8 8 0 0 1 8-8h30l9 9h62a8 8 0 0 1 8 8v52a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill="#fff"/>
+    <rect x="44" y="62" width="42" height="16" rx="8" fill="#7c5cff"/><rect x="92" y="62" width="40" height="16" rx="8" fill="#00c2a8"/>
+    <rect x="44" y="84" width="34" height="16" rx="8" fill="#ffb020"/><rect x="84" y="84" width="48" height="16" rx="8" fill="#ff6b6b"/>
+    <circle cx="160" cy="34" r="5" fill="#fff" opacity=".8"/>`,
+  conn: `<circle cx="96" cy="74" r="40" fill="#fff"/><ellipse cx="96" cy="74" rx="18" ry="40" fill="none" stroke="#b8b2d8" stroke-width="3"/>
+    <path d="M56 74h80M62 54h68M62 94h68" stroke="#b8b2d8" stroke-width="3"/>
+    <path d="M140 66l18 6v13c0 11-8 18-18 22-10-4-18-11-18-22V72z" fill="#00c2a8"/><path d="M132 86l6 6 11-12" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="40" cy="36" r="5" fill="#ffd166"/><circle cx="34" cy="108" r="3" fill="#fff"/>`,
+};
+const TILES = [
+  ["accounts", "Akun", "linear-gradient(135deg,#c9d6ff,#e2d1ff)"],
+  ["split", "Bagi Layar", "linear-gradient(135deg,#d7c6ff,#b7c8ff)"],
+  ["broadcast", "Kirim ke Banyak", "linear-gradient(135deg,#bfb6ff,#9fc3ff)"],
+  ["cards", "Kartu Teks", "linear-gradient(135deg,#ffe1c2,#e8c9ff)"],
+  ["groups", "Grup", "linear-gradient(135deg,#c5f1e9,#c9d3ff)"],
+  ["conn", "Koneksi", "linear-gradient(135deg,#b5ecf5,#c8c1ff)"],
+];
+
+const HERO_ART = `<svg viewBox="0 0 460 300" class="hero-svg" aria-hidden="true">
+  <defs>
+    <linearGradient id="hg-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b8cff"/><stop offset=".55" stop-color="#a35cff"/><stop offset="1" stop-color="#ff9f43"/></linearGradient>
+    <linearGradient id="hg-win" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".22"/><stop offset="1" stop-color="#ffffff" stop-opacity=".08"/></linearGradient>
+    <clipPath id="hg-clip"><circle cx="330" cy="150" r="62"/></clipPath>
+  </defs>
+  <circle cx="330" cy="150" r="128" fill="none" stroke="url(#hg-ring)" stroke-width="10" opacity=".9"/>
+  <circle cx="330" cy="150" r="96" fill="none" stroke="#ffffff" stroke-opacity=".12" stroke-width="2" stroke-dasharray="3 9"/>
+  <g transform="rotate(-8 150 120)">
+    <rect x="70" y="56" width="168" height="112" rx="16" fill="url(#hg-win)" stroke="#fff" stroke-opacity=".25"/>
+    <circle cx="96" cy="84" r="12" fill="#7c5cff"/><text x="96" y="88.5" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">M</text>
+    <rect x="116" y="77" width="74" height="7" rx="3.5" fill="#fff" opacity=".85"/><rect x="116" y="89" width="50" height="5" rx="2.5" fill="#fff" opacity=".45"/>
+    <rect x="86" y="112" width="134" height="8" rx="4" fill="#fff" opacity=".15"/><rect x="86" y="112" width="96" height="8" rx="4" fill="#3fd9c3"/>
+    <rect x="86" y="132" width="134" height="8" rx="4" fill="#fff" opacity=".15"/><rect x="86" y="132" width="52" height="8" rx="4" fill="#ffb020"/>
+  </g>
+  <g transform="rotate(6 160 220)">
+    <rect x="96" y="176" width="150" height="80" rx="14" fill="url(#hg-win)" stroke="#fff" stroke-opacity=".25"/>
+    <circle cx="120" cy="202" r="11" fill="#00c2a8"/><text x="120" y="206" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">C</text>
+    <rect x="138" y="196" width="80" height="6" rx="3" fill="#fff" opacity=".8"/><rect x="138" y="207" width="52" height="5" rx="2.5" fill="#fff" opacity=".4"/>
+    <rect x="112" y="228" width="118" height="8" rx="4" fill="#fff" opacity=".15"/><rect x="112" y="228" width="70" height="8" rx="4" fill="#8b9dff"/>
+  </g>
+  <circle cx="330" cy="150" r="70" fill="#1b1442" stroke="#fff" stroke-opacity=".7" stroke-width="4"/>
+  <image href="logo.png" x="276" y="96" width="108" height="108" clip-path="url(#hg-clip)"/>
+  <circle cx="232" cy="40" r="4" fill="#ffd166"/><circle cx="430" cy="252" r="5" fill="#ff9f43"/><circle cx="420" cy="40" r="3" fill="#fff" opacity=".7"/><circle cx="60" cy="236" r="3" fill="#fff" opacity=".5"/>
+  <path d="M446 104l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#fff" opacity=".85"/><path d="M200 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff" opacity=".7"/>
+</svg>`;
+
+// Situs di baris "Situs AI": monogram warna sendiri, bukan logo situsnya.
+const HOME_SITES = [
+  ["Muse", "#7c5cff"], ["ChatGPT", "#10a37f"], ["Gemini", "#3a7bff"], ["Claude", "#d97757"],
+  ["DeepSeek", "#4d6bfe"], ["Grok", "#2b2650"], ["Manus", "#e0a100"],
+];
+
+function lastAccount() {
+  if (!state.accounts.length) return null;
+  const act = state.accounts.find((a) => a.id === state.activeId);
+  if (act) return act;
+  return [...state.accounts].sort((a, b) => (b.lastUsedMs || 0) - (a.lastUsedMs || 0))[0];
+}
+
+function renderHome() {
+  const el = $("home");
+  if (!state.home || state.mini) { if (el.innerHTML) el.innerHTML = ""; return; }
+  const accs = state.accounts;
+  const last = lastAccount();
+  const known = accs.filter((a) => isMuse(a.url) && tokenInfo(a.quota));
+  const tokTotal = known.reduce((s, a) => s + tokenInfo(a.quota).n, 0);
+  const approx = known.some((a) => tokenInfo(a.quota).approx);
+  const profiles = (state.conn && state.conn.profiles) ? state.conn.profiles.length : 0;
+  const stats = [
+    [String(accs.length), "Akun", "accounts"],
+    [String(state.openIds.length), "Sedang terbuka", "accounts"],
+    [String(groupNames().length), "Grup", "groups"],
+    [String((state.cards || []).length), "Kartu teks", "cards"],
+    [String(profiles), "Profil koneksi", "conn"],
+    known.length ? [(approx ? "±" : "") + fmtTokens(tokTotal), `Token tambahan (${known.length} akun)`, "accounts"] : ["–", "Token tambahan belum terbaca", "accounts"],
+  ];
+  const recent = [...accs].filter((a) => a.lastUsedMs).sort((a, b) => b.lastUsedMs - a.lastUsedMs).slice(0, 6);
+  const max = maxTokens();
+  const resume = !accs.length
+    ? `<button class="btn-orange" data-act="add">${ico("plus")} Tambah akun pertama</button>`
+    : `<button class="btn-orange" data-act="open" data-id="${esc(last.id)}" title="Buka ${esc(last.label)}">Lanjutkan: ${esc(last.label)}</button>
+       <button class="btn-glass" data-act="add">${ico("plus")} Tambah Akun</button>`;
+  el.innerHTML = `
+    <div class="hero">
+      <div class="hero-text">
+        <span class="hero-chip">MULTI-MUSE · WINDOWS</span>
+        <h1>Semua akun AI-mu.<br />Satu ruang kerja di PC.</h1>
+        <p>Muse, ChatGPT, Gemini, Claude, DeepSeek, Grok dan lainnya, masing-masing dengan login sendiri. Pantau kuota semua akun Muse, bagi layar, dan kirim teks ke banyak akun sekaligus.</p>
+        <div class="hero-btns">${resume}</div>
+      </div>
+      <div class="hero-art">${HERO_ART}</div>
+    </div>
+    <div class="stats">${stats.map(([n, l, go]) => `<button class="stat" data-go="${go}"><b>${esc(n)}</b><span>${esc(l)}</span></button>`).join("")}</div>
+    <div class="tiles">${TILES.map(([k, label, bg]) => `<button class="tile" data-go="${k}" style="background:${bg}"><svg viewBox="0 0 200 140" aria-hidden="true">${ART[k]}</svg><span>${esc(label)}</span></button>`).join("")}</div>
+    <div class="quick">
+      <button class="q-btn grad" data-go="broadcast">${ico("broadcast")} Kirim ke Banyak</button>
+      <button class="q-btn" data-act="add">${ico("plus")} Tambah Akun</button>
+      <button class="q-btn" data-go="cards">${ico("book")} Kartu Teks</button>
+      <button class="q-btn" data-go="groups">${ico("tag")} Grup</button>
+      <button class="q-btn orange" data-go="split">${ico("split")} Bagi Layar</button>
+    </div>
+    <div class="sec-title">Situs AI</div>
+    <div class="services">${HOME_SITES.map(([name, color]) => {
+      const n = accs.filter((a) => siteName(a.url) === name).length;
+      return `<div class="svc"><button class="svc-main" data-site="${esc(name)}" title="${n ? `Tampilkan ${n} akun ${esc(name)}` : `Belum ada akun ${esc(name)}`}"><span class="svc-ico" style="background:${color}">${esc(name[0])}</span><span class="svc-name">${esc(name)}</span>${n ? `<span class="svc-n">${n}</span>` : ""}</button><button class="svc-add" data-add-site="${esc(name)}" title="Tambah akun ${esc(name)}">+ Tambah</button></div>`;
+    }).join("")}</div>
+    ${recent.length ? `<div class="sec-title">Terakhir dipakai</div>
+    <div class="recent">${recent.map((a) => {
+      const pos = state.accounts.findIndex((x) => x.id === a.id) + 1;
+      const t = isMuse(a.url) ? tokenInfo(a.quota) : null;
+      const sub = a.note ? a.note.split("\n")[0] : siteName(a.url) + (a.group ? " · " + a.group : "");
+      const live = state.openIds.includes(a.id);
+      return `<button class="rc" data-act="open" data-id="${esc(a.id)}" title="Buka ${esc(a.label)}">
+        <span class="avatar" style="background:${esc(a.color)}">${esc(initials(a.label))}<span class="num">${pos}</span>${live ? '<span class="live"></span>' : ""}</span>
+        <span class="rc-text"><span class="rc-name">${esc(a.label)}</span><span class="rc-sub">${a.note ? "📝 " : ""}${esc(sub)}</span>
+        ${t ? `<span class="rc-tok ${tokenLevel(t.n, max)}"><i></i>${esc((t.approx ? "±" : "") + fmtTokens(t.n))} token</span>` : ""}</span></button>`;
+    }).join("")}</div>` : ""}
+    <div class="home-foot">Dibuat Oleh <strong>Harindra Darmawan</strong> · By <strong>Vibetool.Id</strong> · Semua data tersimpan di komputer ini saja.</div>`;
+}
+
+function bindHome() {
+  $("rail-items").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-go]");
+    if (b) navAction(b.dataset.go);
+  });
+  $("home").addEventListener("click", (e) => {
+    const add = e.target.closest("[data-add-site]");
+    if (add) {
+      const hit = SITES.find(([n]) => n === add.dataset.addSite);
+      showAccountDialog(null, hit ? hit[1] : null);
+      return;
+    }
+    const site = e.target.closest("[data-site]");
+    if (site) {
+      filter = site.dataset.site;
+      $("search").value = filter;
+      groupFilter = "";
+      goAccounts();
+      return;
+    }
+    const act = e.target.closest("[data-act]");
+    if (act) {
+      if (act.dataset.act === "add") showAccountDialog(null);
+      if (act.dataset.act === "open") call("switch_account", { id: act.dataset.id }).catch(() => {});
+      return;
+    }
+    const go = e.target.closest("[data-go]");
+    if (go) navAction(go.dataset.go);
+  });
+  $("btn-search").onclick = showPalette;
+  $("btn-theme").onclick = () => call("set_theme", { theme: state.settings.theme === "light" ? "dark" : "light" }).catch(() => {});
+  $("btn-collapse-2").onclick = () => $("btn-collapse").click();
+  $("btn-collapse").innerHTML = ico("panel");
+  $("btn-collapse-2").innerHTML = ico("panel");
+  $("btn-lock").innerHTML = ico("lock");
+  $("btn-about").innerHTML = ico("info");
+  document.querySelector('[data-ico="search"]').innerHTML = ico("search");
+}
 
 // ------------------------------------------------------------- koneksi
 // Satu jalur koneksi untuk semua akun: VLESS, VMess, Tunnel SSH, Proxy

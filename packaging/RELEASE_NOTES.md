@@ -2,6 +2,14 @@
 
 Dibuat Oleh **Harindra Darmawan** · By **Vibetool.Id**
 
+### Baru di v0.6.0 (Windows)
+- **Tampilan baru, terang dan lebih rapi.** Tema terang ungu dengan menu ikon di kiri: Beranda, Akun, Bagi Layar, Kirim ke Banyak, Kartu Teks, Grup, Koneksi dan Pengaturan. Menu yang sedang dibuka tampil dengan warna gradasi biru ungu.
+- **Halaman Beranda baru**: banner dengan tombol **Lanjutkan** ke akun terakhir dan **Tambah Akun**, ringkasan angka (jumlah akun, akun yang terbuka, grup, kartu teks, profil koneksi, total token tambahan), menu bergambar, tombol cepat, baris **Situs AI** (lihat akun per situs atau tambah akun situs itu dengan sekali klik) dan **Terakhir dipakai**.
+- **Ganti akun tetap secepat sebelumnya.** Saat akun dibuka, menu kiri mengecil jadi ikon dan daftar akun tampil di sampingnya, jadi halaman akun tetap lebar. Akun terakhir sudah dimuat di latar saat aplikasi dibuka.
+- Tombol **Cari (Ctrl+K)** dan **Tema** di bilah atas. Tema gelap tetap ada: klik **Tema** untuk berganti. Saat pertama memakai versi ini tampilan memakai tema terang.
+- Semua fitur lama tetap ada: kuota dan token, catatan akun, grup, koneksi, layar bagi, kirim ke banyak akun, kartu teks, PIN, mode mini, cadangan dan pintasan keyboard.
+- Gambar dan logo di Beranda dibuat sendiri. Aplikasi Android dan versi web tidak berubah di versi ini (nomor versinya ikut 0.6.0).
+
 ### Baru di v0.5.1
 - **Catatan untuk setiap akun, langsung terlihat di daftar akun.** Tulis untuk apa akun itu dibuat, misalnya "Video bebas untuk klien A". Catatannya tampil di kartu akun, tepat di bawah nama akun, sampai dua baris.
 - **Mudah ditambah dan diubah**: klik "+ Catatan" di kartu akun (Windows) atau ketuk "+ Catatan" (Android). Untuk mengubah, klik atau ketuk catatannya. Bisa juga lewat menu ⋯ / ⋮ akun → Tulis catatan.

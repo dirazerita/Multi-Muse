@@ -22,7 +22,9 @@ pub const MANAGER_WEBVIEW: &str = "manager";
 
 pub const SIDEBAR_WIDTH: f64 = 280.0;
 pub const SIDEBAR_COLLAPSED_WIDTH: f64 = 68.0;
-pub const TOPBAR_HEIGHT: f64 = 52.0;
+/// Lajur menu ikon di paling kiri (tidak tampil di mode mini).
+pub const RAIL_WIDTH: f64 = 72.0;
+pub const TOPBAR_HEIGHT: f64 = 60.0;
 
 pub const BRAND_LINE: &str = "Dibuat Oleh Harindra Darmawan · By Vibetool.Id";
 
@@ -119,6 +121,8 @@ struct Inner {
   /// Urutan akun terbuka, yang paling baru dipakai di depan.
   mru: Vec<String>,
   overlay: bool,
+  /// Halaman Beranda sedang tampil: semua tampilan akun disembunyikan.
+  home: bool,
   label_counter: u64,
   notice: Option<String>,
   jobs: HashMap<String, QuotaJob>,
@@ -150,6 +154,7 @@ pub struct Snapshot {
   pub locked: bool,
   pub has_pin: bool,
   pub mini: bool,
+  pub home: bool,
   pub cards: Vec<store::Card>,
   pub settings: store::Settings,
   pub data_dir: String,
@@ -172,6 +177,7 @@ impl AppManager {
         open: HashMap::new(),
         mru: Vec::new(),
         overlay: false,
+        home: true,
         label_counter: 0,
         notice: None,
         jobs: HashMap::new(),
@@ -230,6 +236,7 @@ impl AppManager {
       locked: st.locked,
       has_pin: !st.store.settings.pin_hash.is_empty(),
       mini: st.mini.is_some(),
+      home: st.home && !st.locked,
       cards: if st.locked { Vec::new() } else { st.store.cards.clone() },
       settings: store::Settings {
         pin_hash: String::new(),
@@ -267,9 +274,10 @@ impl AppManager {
       .unwrap_or((1360.0, 860.0))
   }
 
-  fn stage_rect(app: &AppHandle, collapsed: bool) -> (f64, f64, f64, f64) {
+  fn stage_rect(app: &AppHandle, collapsed: bool, mini: bool) -> (f64, f64, f64, f64) {
     let (w, h) = Self::window_logical_size(app);
-    let left = if collapsed { SIDEBAR_COLLAPSED_WIDTH } else { SIDEBAR_WIDTH };
+    let rail = if mini { 0.0 } else { RAIL_WIDTH };
+    let left = rail + if collapsed { SIDEBAR_COLLAPSED_WIDTH } else { SIDEBAR_WIDTH };
     (left, TOPBAR_HEIGHT, (w - left).max(160.0), (h - TOPBAR_HEIGHT).max(120.0))
   }
 
@@ -281,7 +289,7 @@ impl AppManager {
         size: LogicalSize::new(w, h).into(),
       });
     }
-    let (x, y, sw, sh) = Self::stage_rect(app, st.store.settings.sidebar_collapsed);
+    let (x, y, sw, sh) = Self::stage_rect(app, st.store.settings.sidebar_collapsed, st.mini.is_some());
     let split = st
       .split_id
       .as_ref()
@@ -295,7 +303,7 @@ impl AppManager {
     };
     for (acc_id, label) in st.open.iter() {
       let Some(wv) = app.get_webview(label) else { continue };
-      let rect = if st.overlay || st.locked {
+      let rect = if st.overlay || st.locked || st.home {
         None
       } else if st.active_id.as_deref() == Some(acc_id.as_str()) {
         Some((x, left_w))
@@ -478,7 +486,7 @@ impl AppManager {
     std::fs::create_dir_all(&profile_dir).map_err(|e| format!("Gagal membuat folder profil: {e}"))?;
     st.label_counter += 1;
     let label = format!("acc-{}", st.label_counter);
-    let (x, y, w, h) = Self::stage_rect(app, st.store.settings.sidebar_collapsed);
+    let (x, y, w, h) = Self::stage_rect(app, st.store.settings.sidebar_collapsed, st.mini.is_some());
     let main = app
       .get_window(MAIN_WINDOW)
       .ok_or("Jendela utama tidak ditemukan.")?;
@@ -529,6 +537,16 @@ impl AppManager {
 
   /// Tampilkan akun. Membuat webview terisolasi bila belum terbuka.
   pub fn switch_account(self: &Arc<Self>, app: &AppHandle, id: &str) -> Result<(), String> {
+    self.switch_inner(app, id, true)
+  }
+
+  /// Buka akun terakhir saat aplikasi mulai, tanpa meninggalkan Beranda.
+  /// Halamannya sudah dimuat di latar, jadi sekali klik langsung tampil.
+  pub fn open_in_background(self: &Arc<Self>, app: &AppHandle, id: &str) -> Result<(), String> {
+    self.switch_inner(app, id, false)
+  }
+
+  fn switch_inner(self: &Arc<Self>, app: &AppHandle, id: &str, show: bool) -> Result<(), String> {
     let mut st = self.lock();
     if st.locked {
       return Err("Multi-Muse sedang dikunci.".into());
@@ -553,6 +571,9 @@ impl AppManager {
     st.mru.insert(0, id.to_string());
     st.active_id = Some(id.to_string());
     st.overlay = false;
+    if show {
+      st.home = false;
+    }
     if let Some(a) = st.store.accounts.iter_mut().find(|a| a.id == id) {
       a.last_used_ms = store::now_ms();
     }
@@ -560,8 +581,10 @@ impl AppManager {
     Self::evict_locked(app, &mut st);
     Self::save_locked(&mut st);
     Self::apply_layout_locked(app, &st);
-    if let Some(wv) = Self::active_webview_locked(app, &st) {
-      let _ = wv.set_focus();
+    if !st.home {
+      if let Some(wv) = Self::active_webview_locked(app, &st) {
+        let _ = wv.set_focus();
+      }
     }
     Ok(())
   }
@@ -1009,6 +1032,18 @@ impl AppManager {
     let mut st = self.lock();
     st.overlay = on;
     Self::apply_layout_locked(app, &st);
+  }
+
+  /// Pindah antara halaman Beranda dan tampilan akun.
+  pub fn set_home(&self, app: &AppHandle, on: bool) {
+    let mut st = self.lock();
+    st.home = on;
+    Self::apply_layout_locked(app, &st);
+    if !on {
+      if let Some(wv) = Self::active_webview_locked(app, &st) {
+        let _ = wv.set_focus();
+      }
+    }
   }
 
   pub fn set_sidebar_collapsed(&self, app: &AppHandle, collapsed: bool) {
@@ -1505,6 +1540,7 @@ impl AppManager {
       let pos = window.outer_position().ok();
       st.mini = Some(MiniSaved { size, pos, collapsed: st.store.settings.sidebar_collapsed });
       st.store.settings.sidebar_collapsed = true;
+      st.home = false;
       let _ = window.unmaximize();
       let _ = window.set_min_size(Some(LogicalSize::new(360.0, 480.0)));
       let _ = window.set_size(LogicalSize::new(MINI_SIZE.0, MINI_SIZE.1));

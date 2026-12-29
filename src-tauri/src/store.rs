@@ -114,7 +114,12 @@ pub struct Settings {
   pub pin_salt: String,
   /// Lebar panel kiri saat layar dibagi (0.25–0.75).
   pub split_ratio: f64,
+  /// Versi tampilan terakhir yang sudah diterapkan ke data ini. Tampilan
+  /// baru (v0.6) memakai tema terang sebagai bawaan, sekali saja.
+  pub ui_rev: u32,
 }
+
+pub const UI_REV: u32 = 2;
 
 pub const HIBERNATE_CHOICES: &[u32] = &[0, 15, 30, 60, 120];
 
@@ -128,10 +133,11 @@ impl Default for Settings {
       sidebar_collapsed: false,
       quota_refresh_minutes: DEFAULT_QUOTA_REFRESH_MINUTES,
       hibernate_minutes: 0,
-      theme: "dark".into(),
+      theme: "light".into(),
       pin_hash: String::new(),
       pin_salt: String::new(),
       split_ratio: 0.5,
+      ui_rev: UI_REV,
     }
   }
 }
@@ -251,6 +257,10 @@ pub fn load(path: &Path) -> StoreFile {
   }
   if !HIBERNATE_CHOICES.contains(&store.settings.hibernate_minutes) {
     store.settings.hibernate_minutes = 0;
+  }
+  if store.settings.ui_rev < UI_REV {
+    store.settings.theme = "light".into();
+    store.settings.ui_rev = UI_REV;
   }
   if store.settings.theme != "light" {
     store.settings.theme = "dark".into();
